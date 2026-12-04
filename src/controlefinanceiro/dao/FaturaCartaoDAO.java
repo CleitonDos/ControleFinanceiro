@@ -4,6 +4,7 @@ import controlefinanceiro.modelo.FaturaCartao;
 import controlefinanceiro.util.ConexaoDB;
 import java.sql.*;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 public class FaturaCartaoDAO {
@@ -24,16 +25,24 @@ public class FaturaCartaoDAO {
         } catch (SQLException e) { System.err.println(e.getMessage()); }
     }
 
-    public List<FaturaCartao> listarPorMesAnoCartao(int mes, int ano, int cartaoId) {
+    public List<FaturaCartao> listarPorMesAnoCartao(int mes, int ano, List<Integer> cartaoIds) {
         List<FaturaCartao> lista = new ArrayList<>();
         String sql = "SELECT f.*, c.nome AS nome_cartao FROM faturas_cartao f INNER JOIN cartoes_credito c ON f.cartao_id = c.id WHERE f.mes_fatura = ? AND f.ano_fatura = ?";
-        if (cartaoId != -1) sql += " AND f.cartao_id = ?";
+        
+        if (cartaoIds != null && !cartaoIds.isEmpty()) {
+            String placeholders = String.join(",", Collections.nCopies(cartaoIds.size(), "?"));
+            sql += " AND f.cartao_id IN (" + placeholders + ")";
+        }
         sql += " ORDER BY SUBSTR(f.data_compra, 7, 4) ASC, SUBSTR(f.data_compra, 4, 2) ASC, SUBSTR(f.data_compra, 1, 2) ASC, f.id ASC";
 
         try (Connection conn = ConexaoDB.conectar(); PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setInt(1, mes);
             stmt.setInt(2, ano);
-            if (cartaoId != -1) stmt.setInt(3, cartaoId);
+            if (cartaoIds != null && !cartaoIds.isEmpty()) {
+                for (int i = 0; i < cartaoIds.size(); i++) {
+                    stmt.setInt(i + 3, cartaoIds.get(i));
+                }
+            }
             
             try (ResultSet rs = stmt.executeQuery()) {
                 while (rs.next()) {
@@ -49,13 +58,20 @@ public class FaturaCartaoDAO {
         return lista;
     }
 
-    public double somarFaturaAberta(int mes, int ano, int cartaoId) {
+    public double somarFaturaAberta(int mes, int ano, List<Integer> cartaoIds) {
         String sql = "SELECT SUM(valor) AS total FROM faturas_cartao WHERE mes_fatura = ? AND ano_fatura = ? AND status = 'ABERTA'";
-        if (cartaoId != -1) sql += " AND cartao_id = ?";
+        if (cartaoIds != null && !cartaoIds.isEmpty()) {
+            String placeholders = String.join(",", Collections.nCopies(cartaoIds.size(), "?"));
+            sql += " AND cartao_id IN (" + placeholders + ")";
+        }
         try (Connection conn = ConexaoDB.conectar(); PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setInt(1, mes);
             stmt.setInt(2, ano);
-            if (cartaoId != -1) stmt.setInt(3, cartaoId);
+            if (cartaoIds != null && !cartaoIds.isEmpty()) {
+                for (int i = 0; i < cartaoIds.size(); i++) {
+                    stmt.setInt(i + 3, cartaoIds.get(i));
+                }
+            }
             try (ResultSet rs = stmt.executeQuery()) { 
                 if (rs.next()) return rs.getDouble("total"); 
             }
@@ -63,13 +79,20 @@ public class FaturaCartaoDAO {
         return 0.0;
     }
 
-    public double somarFaturaPaga(int mes, int ano, int cartaoId) {
+    public double somarFaturaPaga(int mes, int ano, List<Integer> cartaoIds) {
         String sql = "SELECT SUM(valor) AS total FROM faturas_cartao WHERE mes_fatura = ? AND ano_fatura = ? AND status = 'PAGA'";
-        if (cartaoId != -1) sql += " AND cartao_id = ?";
+        if (cartaoIds != null && !cartaoIds.isEmpty()) {
+            String placeholders = String.join(",", Collections.nCopies(cartaoIds.size(), "?"));
+            sql += " AND cartao_id IN (" + placeholders + ")";
+        }
         try (Connection conn = ConexaoDB.conectar(); PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setInt(1, mes);
             stmt.setInt(2, ano);
-            if (cartaoId != -1) stmt.setInt(3, cartaoId);
+            if (cartaoIds != null && !cartaoIds.isEmpty()) {
+                for (int i = 0; i < cartaoIds.size(); i++) {
+                    stmt.setInt(i + 3, cartaoIds.get(i));
+                }
+            }
             try (ResultSet rs = stmt.executeQuery()) { 
                 if (rs.next()) return rs.getDouble("total"); 
             }
@@ -110,7 +133,6 @@ public class FaturaCartaoDAO {
         } catch (SQLException e) { System.err.println(e.getMessage()); }
     }
 
-    // MÉTODO CORRIGIDO: Agora aceita a data de pagamento
     public boolean pagarFatura(int faturaId, int contaId, String dataPagamento) {
         String sqlBuscarFatura = "SELECT valor, descricao, mes_fatura, ano_fatura FROM faturas_cartao WHERE id = ? AND status = 'ABERTA'";
         String sqlAtualizarFatura = "UPDATE faturas_cartao SET status = 'PAGA' WHERE id = ?";
@@ -145,7 +167,7 @@ public class FaturaCartaoDAO {
             try (PreparedStatement pstmtLanc = conn.prepareStatement(sqlInserirDespesa)) {
                 pstmtLanc.setInt(1, contaId);
                 pstmtLanc.setDouble(2, valor);
-                pstmtLanc.setString(3, dataPagamento); // DATA ESCOLHIDA PELO USUÁRIO
+                pstmtLanc.setString(3, dataPagamento);
                 pstmtLanc.setString(4, "Pgto Fatura: " + descOriginal + " (" + String.format("%02d/%d", mes, ano) + ")");
                 pstmtLanc.executeUpdate();
             }

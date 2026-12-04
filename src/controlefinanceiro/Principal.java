@@ -10,10 +10,8 @@ import java.text.NumberFormat;
 import java.text.SimpleDateFormat;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.*;
 import java.util.List;
-import java.util.ArrayList;
-import java.util.Locale;
-import java.util.Map;
 import java.util.function.Consumer;
 
 import com.formdev.flatlaf.FlatDarkLaf;
@@ -65,8 +63,12 @@ public class Principal {
     static CartaoDAO cartaoDAO = new CartaoDAO();
 
     static JComboBox<String> cbMes, cbAno;
-    static JComboBox<Conta> cbFiltroConta;
-    static JComboBox<Cartao> cbFiltroCartao;
+    
+    // Filtros Múltiplos
+    static JButton btnFiltroConta, btnFiltroCartao, btnFiltroStatus;
+    static Set<Integer> idsContasSelecionadas = new HashSet<>();
+    static Set<Integer> idsCartoesSelecionados = new HashSet<>();
+    static Set<String> statusSelecionados = new HashSet<>(); // "ABERTA" ou "PAGA"
     static boolean atualizandoCombos = false;
 
     static JLabel lblSaldoContaVal = new JLabel("R$ 0,00"), lblRecContaVal = new JLabel("R$ 0,00"), lblDespContaVal = new JLabel("R$ 0,00");
@@ -293,51 +295,152 @@ public class Principal {
         return MOEDA_BR.format(valor);
     }
 
+    // MÉTODO GENÉRICO PARA CRIAR O BOTÃO DE FILTRO MÚLTIPLO
+    private static JButton criarBotaoFiltroMultiplo(String textoPadrao, List<?> itens, Set<Integer> selecionados, Consumer<Set<Integer>> onChange) {
+        JButton btn = criarBotaoOutline(textoPadrao);
+        btn.setPreferredSize(new Dimension(170, 30));
+        
+        JPopupMenu popup = new JPopupMenu();
+        popup.setBackground(bgSurface);
+        
+        JCheckBoxMenuItem itemTodos = new JCheckBoxMenuItem("Todos");
+        itemTodos.setBackground(bgSurface);
+        itemTodos.setForeground(textMain);
+        itemTodos.setSelected(selecionados.isEmpty());
+        itemTodos.addActionListener(e -> {
+            selecionados.clear();
+            popup.setVisible(false);
+            atualizarTextoBotaoFiltro(btn, textoPadrao, selecionados);
+            onChange.accept(selecionados);
+        });
+        popup.add(itemTodos);
+        popup.addSeparator();
+        
+        for (Object item : itens) {
+            int id = -1;
+            String nome = "";
+            
+            if (item instanceof Conta) {
+                id = ((Conta) item).getId();
+                nome = ((Conta) item).getNome();
+            } else if (item instanceof Cartao) {
+                id = ((Cartao) item).getId();
+                nome = ((Cartao) item).getNome();
+            }
+            
+            final int finalId = id;
+            JCheckBoxMenuItem cbItem = new JCheckBoxMenuItem(nome);
+            cbItem.setBackground(bgSurface);
+            cbItem.setForeground(textMain);
+            cbItem.setSelected(selecionados.contains(id));
+            
+            cbItem.addActionListener(e -> {
+                if (cbItem.isSelected()) {
+                    selecionados.add(finalId);
+                } else {
+                    selecionados.remove(finalId);
+                }
+                atualizarTextoBotaoFiltro(btn, textoPadrao, selecionados);
+                onChange.accept(selecionados);
+            });
+            popup.add(cbItem);
+        }
+        
+        btn.addActionListener(e -> popup.show(btn, 0, btn.getHeight()));
+        return btn;
+    }
+    
+    private static void atualizarTextoBotaoFiltro(JButton btn, String textoPadrao, Set<Integer> selecionados) {
+        if (selecionados.isEmpty()) {
+            btn.setText(textoPadrao);
+        } else {
+            btn.setText(selecionados.size() + " selecionado(s)");
+        }
+    }
+
+    // MÉTODO ESPECÍFICO PARA O BOTÃO DE FILTRO DE STATUS
+    private static JButton criarBotaoFiltroStatus() {
+        JButton btn = criarBotaoOutline("Todos os Status");
+        btn.setPreferredSize(new Dimension(130, 30));
+        
+        JPopupMenu popup = new JPopupMenu();
+        popup.setBackground(bgSurface);
+        
+        JCheckBoxMenuItem itemTodos = new JCheckBoxMenuItem("Todos");
+        itemTodos.setBackground(bgSurface);
+        itemTodos.setForeground(textMain);
+        itemTodos.setSelected(statusSelecionados.isEmpty());
+        itemTodos.addActionListener(e -> {
+            statusSelecionados.clear();
+            popup.setVisible(false);
+            atualizarTextoBotaoStatus(btn);
+            carregarDados();
+        });
+        popup.add(itemTodos);
+        popup.addSeparator();
+        
+        String[] statusList = {"ABERTA", "PAGA"};
+        for (String s : statusList) {
+            JCheckBoxMenuItem cbItem = new JCheckBoxMenuItem(s.equals("ABERTA") ? "Aberta" : "Paga");
+            cbItem.setBackground(bgSurface);
+            cbItem.setForeground(textMain);
+            cbItem.setSelected(statusSelecionados.contains(s));
+            
+            cbItem.addActionListener(e -> {
+                if (cbItem.isSelected()) {
+                    statusSelecionados.add(s);
+                } else {
+                    statusSelecionados.remove(s);
+                }
+                atualizarTextoBotaoStatus(btn);
+                carregarDados();
+            });
+            popup.add(cbItem);
+        }
+        
+        btn.addActionListener(e -> popup.show(btn, 0, btn.getHeight()));
+        return btn;
+    }
+    
+    private static void atualizarTextoBotaoStatus(JButton btn) {
+        if (statusSelecionados.isEmpty()) {
+            btn.setText("Todos os Status");
+        } else {
+            btn.setText(statusSelecionados.size() + " selecionado(s)");
+        }
+    }
+
     private static void atualizarCombosFiltro() {
         atualizandoCombos = true;
-
-        if (cbFiltroConta != null) {
-            Object selecionado = cbFiltroConta.getSelectedItem();
-            cbFiltroConta.removeAllItems();
-            Conta todasContas = new Conta();
-            todasContas.setId(-1);
-            todasContas.setNome("Todas as Contas");
-            cbFiltroConta.addItem(todasContas);
-            for (Conta c : contaDAO.listarTodas()) {
-                cbFiltroConta.addItem(c);
-            }
-
-            if (selecionado instanceof Conta) {
-                for (int i = 0; i < cbFiltroConta.getItemCount(); i++) {
-                    if (cbFiltroConta.getItemAt(i).getId() == ((Conta) selecionado).getId()) {
-                        cbFiltroConta.setSelectedIndex(i);
-                        break;
-                    }
-                }
+        
+        List<Conta> contas = contaDAO.listarTodas();
+        if (btnFiltroConta != null) {
+            btnFiltroConta = criarBotaoFiltroMultiplo("Todas as Contas", contas, idsContasSelecionadas, (sel) -> {
+                if (!atualizandoCombos) carregarDados();
+            });
+            Container parent = btnFiltroConta.getParent();
+            if (parent != null) {
+                parent.removeAll();
+                parent.add(btnFiltroConta);
+                parent.revalidate();
+                parent.repaint();
             }
         }
-
-        if (cbFiltroCartao != null) {
-            Object selecionado = cbFiltroCartao.getSelectedItem();
-            cbFiltroCartao.removeAllItems();
-            Cartao todosCartoes = new Cartao();
-            todosCartoes.setId(-1);
-            todosCartoes.setNome("Todas as Origens");
-            cbFiltroCartao.addItem(todosCartoes);
-            for (Cartao c : cartaoDAO.listarTodos()) {
-                cbFiltroCartao.addItem(c);
-            }
-
-            if (selecionado instanceof Cartao) {
-                for (int i = 0; i < cbFiltroCartao.getItemCount(); i++) {
-                    if (cbFiltroCartao.getItemAt(i).getId() == ((Cartao) selecionado).getId()) {
-                        cbFiltroCartao.setSelectedIndex(i);
-                        break;
-                    }
-                }
+        
+        List<Cartao> cartoes = cartaoDAO.listarTodos();
+        if (btnFiltroCartao != null) {
+            btnFiltroCartao = criarBotaoFiltroMultiplo("Todos os Cartões", cartoes, idsCartoesSelecionados, (sel) -> {
+                if (!atualizandoCombos) carregarDados();
+            });
+            Container parent = btnFiltroCartao.getParent();
+            if (parent != null) {
+                parent.removeAll();
+                parent.add(btnFiltroCartao);
+                parent.revalidate();
+                parent.repaint();
             }
         }
-
+        
         atualizandoCombos = false;
     }
 
@@ -396,16 +499,7 @@ public class Principal {
         JPanel painelDireitaHeader = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         painelDireitaHeader.setOpaque(false);
 
-        cbFiltroConta = estilizarCombo(new JComboBox<>());
-        cbFiltroConta.setPreferredSize(new Dimension(170, 30));
-        Conta todas = new Conta();
-        todas.setId(-1);
-        todas.setNome("Todas as Contas");
-        cbFiltroConta.addItem(todas);
-        for (Conta c : contaDAO.listarTodas()) {
-            cbFiltroConta.addItem(c);
-        }
-        cbFiltroConta.addActionListener(e -> {
+        btnFiltroConta = criarBotaoFiltroMultiplo("Todas as Contas", contaDAO.listarTodas(), idsContasSelecionadas, (sel) -> {
             if (!atualizandoCombos) carregarDados();
         });
 
@@ -419,7 +513,7 @@ public class Principal {
         btnDel.setBorder(BorderFactory.createLineBorder(new Color(239, 68, 68, 90), 1));
         btnDel.addActionListener(e -> acaoExcluirLancamento());
 
-        painelDireitaHeader.add(cbFiltroConta);
+        painelDireitaHeader.add(btnFiltroConta);
         painelDireitaHeader.add(btnEditar);
         painelDireitaHeader.add(btnDel);
 
@@ -440,7 +534,6 @@ public class Principal {
         gbc.insets = new Insets(0, 0, 0, 10);
         painelAba.add(cardTabela, gbc);
 
-        // --- CARD GRÁFICO CONTAS ---
         graficoContas = criarChartPanel();
         lblCentroTotalContas = new JLabel("R$ 0,00");
         painelLegendaContas = criarPainelLegenda();
@@ -516,18 +609,11 @@ public class Principal {
         JPanel painelDireitaHeader = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         painelDireitaHeader.setOpaque(false);
 
-        cbFiltroCartao = estilizarCombo(new JComboBox<>());
-        cbFiltroCartao.setPreferredSize(new Dimension(165, 30));
-        Cartao todosC = new Cartao();
-        todosC.setId(-1);
-        todosC.setNome("Todas as Origens");
-        cbFiltroCartao.addItem(todosC);
-        for (Cartao c : cartaoDAO.listarTodos()) {
-            cbFiltroCartao.addItem(c);
-        }
-        cbFiltroCartao.addActionListener(e -> {
+        // Adiciona os botões de filtro (Cartão e Status)
+        btnFiltroCartao = criarBotaoFiltroMultiplo("Todos os Cartões", cartaoDAO.listarTodos(), idsCartoesSelecionados, (sel) -> {
             if (!atualizandoCombos) carregarDados();
         });
+        btnFiltroStatus = criarBotaoFiltroStatus();
 
         JButton btnEditar = criarBotaoOutline("Editar");
         btnEditar.setFont(new Font("Inter", Font.PLAIN, 12));
@@ -544,7 +630,8 @@ public class Principal {
         btnDel.setBorder(BorderFactory.createLineBorder(new Color(239, 68, 68, 90), 1));
         btnDel.addActionListener(e -> acaoExcluirFatura());
 
-        painelDireitaHeader.add(cbFiltroCartao);
+        painelDireitaHeader.add(btnFiltroCartao);
+        painelDireitaHeader.add(btnFiltroStatus); // <-- Novo botão de filtro
         painelDireitaHeader.add(btnEditar);
         painelDireitaHeader.add(btnPagarFatura);
         painelDireitaHeader.add(btnDel);
@@ -552,7 +639,6 @@ public class Principal {
         headerTabela.add(painelDireitaHeader, BorderLayout.EAST);
         cardTabela.add(headerTabela, BorderLayout.NORTH);
 
-        // ATENÇÃO AQUI: Adicionada a coluna "Conta Pagadora"
         modeloCartoes = new DefaultTableModel(new String[]{"Data", "Descrição", "Cartão", "Conta Pagadora", "Status", "Valor"}, 0) {
             public boolean isCellEditable(int r, int c) { return false; }
         };
@@ -567,7 +653,6 @@ public class Principal {
         gbc.insets = new Insets(0, 0, 0, 10);
         painelAba.add(cardTabela, gbc);
 
-        // --- CARD GRÁFICO CARTÕES ---
         graficoCartoes = criarChartPanel();
         lblCentroTotalCartoes = new JLabel("R$ 0,00");
         painelLegendaCartoes = criarPainelLegenda();
@@ -786,37 +871,27 @@ public class Principal {
         t.getTableHeader().setForeground(textMuted);
         t.getTableHeader().setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, borderColor));
 
-        // =====================================================================
-        // VERIFICA SE É A TABELA DE CARTÕES PELA PRESENÇA DA COLUNA "Conta Pagadora"
-        // =====================================================================
         boolean isTabelaCartoes = "Conta Pagadora".equals(t.getColumnName(3));
 
         if (!isTabelaCartoes) {
-            // Tabela de Contas (6 colunas: Data, Descrição, Conta, Categoria, Tipo, Valor)
             t.getColumnModel().getColumn(0).setPreferredWidth(90);  
             t.getColumnModel().getColumn(0).setMaxWidth(100);
-            
-            t.getColumnModel().getColumn(1).setPreferredWidth(280); // Descrição
+            t.getColumnModel().getColumn(1).setPreferredWidth(280); 
             t.getColumnModel().getColumn(1).setMinWidth(200);       
-            
-            t.getColumnModel().getColumn(2).setPreferredWidth(95);  // Conta
-            t.getColumnModel().getColumn(3).setPreferredWidth(110); // Categoria
-            t.getColumnModel().getColumn(4).setPreferredWidth(95);  // Tipo
-            t.getColumnModel().getColumn(5).setPreferredWidth(110); // Valor
+            t.getColumnModel().getColumn(2).setPreferredWidth(95);  
+            t.getColumnModel().getColumn(3).setPreferredWidth(110); 
+            t.getColumnModel().getColumn(4).setPreferredWidth(95);  
+            t.getColumnModel().getColumn(5).setPreferredWidth(110); 
         } else {
-            // Tabela de Cartões (6 colunas: Data, Descrição, Cartão, Conta Pagadora, Status, Valor)
             t.getColumnModel().getColumn(0).setPreferredWidth(90);  
             t.getColumnModel().getColumn(0).setMaxWidth(100);
-            
-            t.getColumnModel().getColumn(1).setPreferredWidth(200); // Descrição
+            t.getColumnModel().getColumn(1).setPreferredWidth(200); 
             t.getColumnModel().getColumn(1).setMinWidth(150);
-            
-            t.getColumnModel().getColumn(2).setPreferredWidth(100); // Cartão
-            t.getColumnModel().getColumn(3).setPreferredWidth(120); // Conta Pagadora
-            t.getColumnModel().getColumn(4).setPreferredWidth(90);  // Status
-            t.getColumnModel().getColumn(5).setPreferredWidth(110); // Valor
+            t.getColumnModel().getColumn(2).setPreferredWidth(100); 
+            t.getColumnModel().getColumn(3).setPreferredWidth(120); 
+            t.getColumnModel().getColumn(4).setPreferredWidth(90);  
+            t.getColumnModel().getColumn(5).setPreferredWidth(110); 
         }
-        // =====================================================================
 
         t.setDefaultRenderer(Object.class, new DefaultTableCellRenderer() {
             @Override
@@ -834,18 +909,16 @@ public class Principal {
                     c.setForeground(textMain);
                 }
 
-                if (column == 0) { // Data
+                if (column == 0) {
                     c.setForeground(textMuted);
                     c.setHorizontalAlignment(SwingConstants.LEFT);
-                } else if (column == 1) { // Descrição
+                } else if (column == 1) {
                     c.setForeground(textMain);
                     c.setHorizontalAlignment(SwingConstants.LEFT);
                 } else if (column == 2 || column == 3) { 
-                    // Conta/Categoria (Tabela Contas) ou Cartão/Conta Pagadora (Tabela Cartões)
                     c.setForeground(textMuted);
                     c.setHorizontalAlignment(SwingConstants.LEFT);
                 } else if (column == 4) { 
-                    // Tipo (Tabela Contas) ou Status (Tabela Cartões)
                     String tipo = (String) value;
                     c.setHorizontalAlignment(SwingConstants.CENTER);
                     if ("RECEITA".equals(tipo)) {
@@ -857,7 +930,7 @@ public class Principal {
                     } else if ("PAGA".equals(tipo)) {
                         c.setText("<html><div style='text-align: center;'><span style='background-color: rgba(16, 185, 129, 0.15); color: #10b981; padding: 3px 8px; border-radius: 5px; font-size: 11px; font-weight: bold;'>Paga</span></div></html>");
                     }
-                } else if (column == 5) { // Valor
+                } else if (column == 5) { 
                     c.setHorizontalAlignment(SwingConstants.RIGHT);
                     String tipo = (String) table.getModel().getValueAt(row, 4);
                     if ("RECEITA".equals(tipo) || "PAGA".equals(tipo)) {
@@ -877,37 +950,40 @@ public class Principal {
         int ano = Integer.parseInt(cbAno.getSelectedItem().toString());
         String mesAnoStr = String.format("%02d/%d", mes, ano);
 
-        int idContaFiltro = -1;
-        if (cbFiltroConta != null && cbFiltroConta.getSelectedIndex() > 0) {
-            Conta contaSel = (Conta) cbFiltroConta.getItemAt(cbFiltroConta.getSelectedIndex());
-            if (contaSel != null) idContaFiltro = contaSel.getId();
+        List<Integer> contasParaFiltrar = new ArrayList<>(idsContasSelecionadas);
+        if (contasParaFiltrar.isEmpty()) {
+            for (Conta c : contaDAO.listarTodas()) {
+                contasParaFiltrar.add(c.getId());
+            }
         }
-
-        if (cbFiltroConta != null && cbFiltroConta.getSelectedItem() instanceof Conta) {
-            Conta c = (Conta) cbFiltroConta.getSelectedItem();
-            if (c.getId() == -1) {
-                lblContaFiltroCard.setText("Todas as Contas");
-            } else {
-                String tipo = (c.getTipo() != null && !c.getTipo().trim().isEmpty()) ? c.getTipo().trim() : "";
-                if (!tipo.isEmpty()) {
-                    lblContaFiltroCard.setText(
-                        "<html><div style='text-align:left;'>" +
-                        c.getNome() +
-                        "<br><span style='font-size:11px; color:#94A3B8;'>" + tipo + "</span>" +
-                        "</div></html>"
-                    );
-                } else {
-                    lblContaFiltroCard.setText(c.getNome());
+        
+        if (idsContasSelecionadas.isEmpty()) {
+            lblContaFiltroCard.setText("Todas as Contas");
+        } else if (idsContasSelecionadas.size() == 1) {
+            for (Conta c : contaDAO.listarTodas()) {
+                if (c.getId() == contasParaFiltrar.get(0)) {
+                    String tipo = (c.getTipo() != null && !c.getTipo().trim().isEmpty()) ? c.getTipo().trim() : "";
+                    if (!tipo.isEmpty()) {
+                        lblContaFiltroCard.setText(
+                            "<html><div style='text-align:left;'>" +
+                            c.getNome() +
+                            "<br><span style='font-size:11px; color:#94A3B8;'>" + tipo + "</span>" +
+                            "</div></html>"
+                        );
+                    } else {
+                        lblContaFiltroCard.setText(c.getNome());
+                    }
+                    break;
                 }
             }
         } else {
-            lblContaFiltroCard.setText("Todas as Contas");
+            lblContaFiltroCard.setText(idsContasSelecionadas.size() + " Contas");
         }
 
         modeloContas.setRowCount(0);
         listaLancamentos.clear();
 
-        List<Lancamento> lancamentosMes = lancamentoDAO.listarPorMesAnoConta(mesAnoStr, idContaFiltro);
+        List<Lancamento> lancamentosMes = lancamentoDAO.listarPorMesAnoConta(mesAnoStr, contasParaFiltrar);
         double rec = 0.0;
         double desp = 0.0;
         for (Lancamento l : lancamentosMes) {
@@ -915,8 +991,8 @@ public class Principal {
             else if ("DESPESA".equalsIgnoreCase(l.getTipo())) desp += l.getValor();
         }
 
-        double saldoInicialBase = contaDAO.getSaldoInicialTotal(idContaFiltro);
-        double movimentacaoAnterior = lancamentoDAO.somarAcumuladoAteMes(mes, ano, idContaFiltro);
+        double saldoInicialBase = contaDAO.getSaldoInicialTotal(contasParaFiltrar);
+        double movimentacaoAnterior = lancamentoDAO.somarAcumuladoAteMes(mes, ano, contasParaFiltrar);
         double saldoTotal = saldoInicialBase + movimentacaoAnterior + (rec - desp);
 
         lblRecContaVal.setText(formatarMoeda(rec));
@@ -937,51 +1013,73 @@ public class Principal {
 
         lblCountContas.setText(listaLancamentos.size() + " registros");
 
-        Map<String, Double> despesasPorCategoria = lancamentoDAO.obterTotaisPorCategoria(mesAnoStr, idContaFiltro);
+        Map<String, Double> despesasPorCategoria = lancamentoDAO.obterTotaisPorCategoria(mesAnoStr, contasParaFiltrar);
         atualizarGraficoPorCategoria(graficoContas, painelLegendaContas, lblCentroTotalContas, despesasPorCategoria);
 
-        int idCartaoFiltro = -1;
-        if (cbFiltroCartao != null && cbFiltroCartao.getSelectedIndex() > 0) {
-            Cartao cartaoSel = (Cartao) cbFiltroCartao.getItemAt(cbFiltroCartao.getSelectedIndex());
-            if (cartaoSel != null) idCartaoFiltro = cartaoSel.getId();
+        List<Integer> cartoesParaFiltrar = new ArrayList<>(idsCartoesSelecionados);
+        if (cartoesParaFiltrar.isEmpty()) {
+            for (Cartao c : cartaoDAO.listarTodos()) {
+                cartoesParaFiltrar.add(c.getId());
+            }
         }
 
         modeloCartoes.setRowCount(0);
         listaFaturas.clear();
 
-        double faturaAberta = faturaDAO.somarFaturaAberta(mes, ano, idCartaoFiltro);
-        double faturaPaga = faturaDAO.somarFaturaPaga(mes, ano, idCartaoFiltro);
+        // Calcula os totais de fatura respeitando o filtro de status
+        double faturaAberta = 0.0;
+        double faturaPaga = 0.0;
+        
+        boolean mostraAberta = statusSelecionados.isEmpty() || statusSelecionados.contains("ABERTA");
+        boolean mostraPaga = statusSelecionados.isEmpty() || statusSelecionados.contains("PAGA");
+
+        if (mostraAberta) {
+            faturaAberta = faturaDAO.somarFaturaAberta(mes, ano, cartoesParaFiltrar);
+        }
+        if (mostraPaga) {
+            faturaPaga = faturaDAO.somarFaturaPaga(mes, ano, cartoesParaFiltrar);
+        }
 
         double limiteTotal = 0;
-        if (idCartaoFiltro == -1) {
+        if (idsCartoesSelecionados.isEmpty()) {
             for (Cartao c : cartaoDAO.listarTodos()) {
                 limiteTotal += c.getLimiteTotal();
             }
         } else {
-            Cartao c = cartaoDAO.buscarPorId(idCartaoFiltro);
-            if (c != null) limiteTotal = c.getLimiteTotal();
+            for (Cartao c : cartaoDAO.listarTodos()) {
+                if (idsCartoesSelecionados.contains(c.getId())) {
+                    limiteTotal += c.getLimiteTotal();
+                }
+            }
         }
 
         lblFaturaVal.setText(formatarMoeda(faturaAberta));
         lblComprasCartaoVal.setText(formatarMoeda(faturaPaga));
 
         double limiteUsadoTotal = 0;
-        if (idCartaoFiltro == -1) {
+        if (idsCartoesSelecionados.isEmpty()) {
             for (Cartao c : cartaoDAO.listarTodos()) {
                 limiteUsadoTotal += faturaDAO.somarFaturaTotalCartao(c.getId());
             }
         } else {
-            limiteUsadoTotal = faturaDAO.somarFaturaTotalCartao(idCartaoFiltro);
+            for (Cartao c : cartaoDAO.listarTodos()) {
+                if (idsCartoesSelecionados.contains(c.getId())) {
+                    limiteUsadoTotal += faturaDAO.somarFaturaTotalCartao(c.getId());
+                }
+            }
         }
 
         double limiteDisponivel = limiteTotal - limiteUsadoTotal;
         lblLimiteVal.setText(formatarMoeda(limiteDisponivel));
 
-        // MUDANÇA AQUI: Buscar a conta pagadora para cada fatura
-        for (FaturaCartao f : faturaDAO.listarPorMesAnoCartao(mes, ano, idCartaoFiltro)) {
+        for (FaturaCartao f : faturaDAO.listarPorMesAnoCartao(mes, ano, cartoesParaFiltrar)) {
+            // FILTRO DE STATUS
+            if (!statusSelecionados.isEmpty() && !statusSelecionados.contains(f.getStatus())) {
+                continue;
+            }
+
             listaFaturas.add(f);
             
-            // Descobre qual é a conta vinculada ao cartão desta fatura
             String nomeContaPagadora = "Não definida";
             Cartao cartaoDaFatura = cartaoDAO.buscarPorId(f.getCartaoId());
             if (cartaoDaFatura != null && cartaoDaFatura.getContaId() > 0) {
@@ -997,7 +1095,7 @@ public class Principal {
                 f.getDataCompra(),
                 f.getDescricao(),
                 f.getNomeCartao(),
-                nomeContaPagadora, // <-- Adicionado aqui
+                nomeContaPagadora,
                 f.getStatus(),
                 formatarMoeda(f.getValor())
             });

@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class CartaoDAO {
+    
     public List<Cartao> listarTodos() {
         List<Cartao> lista = new ArrayList<>();
         String sql = "SELECT * FROM cartoes_credito ORDER BY id ASC";
@@ -18,25 +19,17 @@ public class CartaoDAO {
         return lista;
     }
 
-    // MÉTODO NOVO ADICIONADO AQUI
     public Cartao buscarPorId(int id) {
-        Cartao cartao = null;
         String sql = "SELECT * FROM cartoes_credito WHERE id = ?";
         try (Connection conn = ConexaoDB.conectar(); PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setInt(1, id);
-            ResultSet rs = stmt.executeQuery();
-            if (rs.next()) {
-                cartao = new Cartao(
-                    rs.getInt("id"),
-                    rs.getInt("conta_id"),
-                    rs.getString("nome"),
-                    rs.getDouble("limite_total"),
-                    rs.getInt("dia_fechamento"),
-                    rs.getInt("dia_vencimento")
-                );
+            try (ResultSet rs = stmt.executeQuery()) {
+                if (rs.next()) {
+                    return new Cartao(rs.getInt("id"), rs.getInt("conta_id"), rs.getString("nome"), rs.getDouble("limite_total"), rs.getInt("dia_fechamento"), rs.getInt("dia_vencimento"));
+                }
             }
         } catch (SQLException e) { System.err.println(e.getMessage()); }
-        return cartao;
+        return null;
     }
 
     public void inserir(Cartao c) {

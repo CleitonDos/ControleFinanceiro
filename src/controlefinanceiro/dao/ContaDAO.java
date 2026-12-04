@@ -4,9 +4,11 @@ import controlefinanceiro.modelo.Conta;
 import controlefinanceiro.util.ConexaoDB;
 import java.sql.*;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 public class ContaDAO {
+    
     public List<Conta> listarTodas() {
         List<Conta> lista = new ArrayList<>();
         String sql = "SELECT * FROM contas ORDER BY id ASC";
@@ -48,16 +50,25 @@ public class ContaDAO {
         } catch (SQLException e) { System.err.println(e.getMessage()); }
     }
 
-    public double getSaldoInicialTotal(int contaId) {
+    // ATUALIZADO: Agora recebe uma lista de IDs
+    public double getSaldoInicialTotal(List<Integer> contaIds) {
         String sql = "SELECT SUM(saldo_inicial) AS total FROM contas";
-        if (contaId != -1) sql += " WHERE id = ?";
+        
+        if (contaIds != null && !contaIds.isEmpty()) {
+            String placeholders = String.join(",", Collections.nCopies(contaIds.size(), "?"));
+            sql += " WHERE id IN (" + placeholders + ")";
+        }
+        
         try (Connection conn = ConexaoDB.conectar(); PreparedStatement stmt = conn.prepareStatement(sql)) {
-            if (contaId != -1) stmt.setInt(1, contaId);
+            if (contaIds != null && !contaIds.isEmpty()) {
+                for (int i = 0; i < contaIds.size(); i++) {
+                    stmt.setInt(i + 1, contaIds.get(i));
+                }
+            }
             try (ResultSet rs = stmt.executeQuery()) { return rs.getDouble("total"); }
         } catch (SQLException e) { return 0.0; }
     }
 
-    // Recalcula o saldo atual de uma conta baseado nos lançamentos
     public void recalcularSaldo(int contaId) {
         String sqlSoma = "SELECT SUM(CASE WHEN tipo = 'RECEITA' THEN valor ELSE 0 END) - SUM(CASE WHEN tipo = 'DESPESA' THEN valor ELSE 0 END) AS diff FROM lancamentos WHERE conta_id = ?";
         String sqlSaldo = "SELECT saldo_inicial FROM contas WHERE id = ?";
@@ -72,7 +83,7 @@ public class ContaDAO {
                 try (ResultSet rs = stmt.executeQuery()) { if (rs.next()) diff = rs.getDouble("diff"); }
             }
             double novoSaldo = saldoInicial + diff;
-            try (PreparedStatement stmt = conn.prepareStatement("UPDATE contas SET saldo_atual = ? WHERE id = ?")) {
+            try (Connection conn2 = ConexaoDB.conectar(); PreparedStatement stmt = conn2.prepareStatement("UPDATE contas SET saldo_atual = ? WHERE id = ?")) {
                 stmt.setDouble(1, novoSaldo);
                 stmt.setInt(2, contaId);
                 stmt.executeUpdate();
