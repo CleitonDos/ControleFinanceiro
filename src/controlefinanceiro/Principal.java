@@ -151,6 +151,9 @@ public class Principal {
     /** Popup do filtro de cartões (mantido para atualização dinâmica). */
     static JPopupMenu popupFiltroCartao;
 
+    /** Popup do filtro de status (mantido para atualização dinâmica). */
+    static JPopupMenu popupFiltroStatus;
+
     /** IDs das contas atualmente selecionadas no filtro. */
     static Set<Integer> idsContasSelecionadas = new HashSet<>();
 
@@ -510,11 +513,6 @@ public class Principal {
     /**
      * Cria um botão que abre um menu popup com checkboxes para seleção múltipla.
      *
-     * <p>O popup é armazenado numa variável estática (popupFiltroConta ou
-     * popupFiltroCartao) e é RE-POPULADO a cada abertura. Isso garante que o
-     * estado visual dos checkboxes esteja sempre sincronizado com o Set de IDs
-     * selecionados, e que mudanças na lista de contas/cartões sejam refletidas.</p>
-     *
      * @param textoPadrao texto exibido quando nenhum item está selecionado
      * @param itens       lista de objetos (Conta ou Cartao) que serão exibidos
      * @param selecionados conjunto de IDs já selecionados
@@ -632,57 +630,94 @@ public class Principal {
      */
     private static JButton criarBotaoFiltroStatus() {
         JButton btn = criarBotaoOutline("Todos os Status");
-        btn.setPreferredSize(new Dimension(130, 30));
+        btn.setPreferredSize(new Dimension(140, 30));
 
-        JPopupMenu popup = new JPopupMenu();
-        popup.setBackground(bgSurface);
+        popupFiltroStatus = new JPopupMenu();
+        popupFiltroStatus.setBackground(bgSurface);
 
+        // Popula pela primeira vez
+        popularPopupFiltroStatus(btn);
+
+        btn.addActionListener(e -> {
+            // Re-popula antes de abrir para garantir sincronia visual
+            popularPopupFiltroStatus(btn);
+            popupFiltroStatus.show(btn, 0, btn.getHeight());
+        });
+        
+        return btn;
+    }
+
+    /**
+     * Popula (ou re-popula) o popup de status, garantindo que os checkboxes
+     * reflitam o estado atual do Set statusSelecionados.
+     *
+     * @param btn o botão que abriu o popup
+     */
+    private static void popularPopupFiltroStatus(JButton btn) {
+        popupFiltroStatus.removeAll();
+
+        // Item "Todos" — marcado SOMENTE se o Set estiver vazio
         JCheckBoxMenuItem itemTodos = new JCheckBoxMenuItem("Todos");
         itemTodos.setBackground(bgSurface);
         itemTodos.setForeground(textMain);
         itemTodos.setSelected(statusSelecionados.isEmpty());
         itemTodos.addActionListener(e -> {
             statusSelecionados.clear();
-            popup.setVisible(false);
+            popupFiltroStatus.setVisible(false);
             atualizarTextoBotaoStatus(btn);
             carregarDados();
         });
-        popup.add(itemTodos);
-        popup.addSeparator();
+        popupFiltroStatus.add(itemTodos);
+        popupFiltroStatus.addSeparator();
 
-        String[] statusList = {"ABERTA", "PAGA"};
-        for (String s : statusList) {
-            JCheckBoxMenuItem cbItem = new JCheckBoxMenuItem(s.equals("ABERTA") ? "Aberta" : "Paga");
-            cbItem.setBackground(bgSurface);
-            cbItem.setForeground(textMain);
-            cbItem.setSelected(statusSelecionados.contains(s));
+        // Item "Aberta"
+        JCheckBoxMenuItem cbAberta = new JCheckBoxMenuItem("Aberta");
+        cbAberta.setBackground(bgSurface);
+        cbAberta.setForeground(textMain);
+        cbAberta.setSelected(statusSelecionados.contains("ABERTA"));
+        cbAberta.addActionListener(e -> {
+            if (cbAberta.isSelected()) {
+                statusSelecionados.add("ABERTA");
+            } else {
+                statusSelecionados.remove("ABERTA");
+            }
+            atualizarTextoBotaoStatus(btn);
+            carregarDados();
+        });
+        popupFiltroStatus.add(cbAberta);
 
-            cbItem.addActionListener(e -> {
-                if (cbItem.isSelected()) {
-                    statusSelecionados.add(s);
-                } else {
-                    statusSelecionados.remove(s);
-                }
-                atualizarTextoBotaoStatus(btn);
-                carregarDados();
-            });
-            popup.add(cbItem);
-        }
-
-        btn.addActionListener(e -> popup.show(btn, 0, btn.getHeight()));
-        return btn;
+        // Item "Paga"
+        JCheckBoxMenuItem cbPaga = new JCheckBoxMenuItem("Paga");
+        cbPaga.setBackground(bgSurface);
+        cbPaga.setForeground(textMain);
+        cbPaga.setSelected(statusSelecionados.contains("PAGA"));
+        cbPaga.addActionListener(e -> {
+            if (cbPaga.isSelected()) {
+                statusSelecionados.add("PAGA");
+            } else {
+                statusSelecionados.remove("PAGA");
+            }
+            atualizarTextoBotaoStatus(btn);
+            carregarDados();
+        });
+        popupFiltroStatus.add(cbPaga);
     }
 
     /**
-     * Atualiza o texto do botão de filtro de status.
+     * Atualiza o texto do botão de filtro de status de forma inteligente,
+     * de acordo com as combinações possíveis.
      *
      * @param btn o botão a ser atualizado
      */
     private static void atualizarTextoBotaoStatus(JButton btn) {
         if (statusSelecionados.isEmpty()) {
             btn.setText("Todos os Status");
-        } else {
-            btn.setText(statusSelecionados.size() + " selecionado(s)");
+        } else if (statusSelecionados.size() == 2) {
+            btn.setText("Abertas e Pagas");
+        } else if (statusSelecionados.contains("ABERTA")) {
+            btn.setText("Apenas Abertas");
+        } else if (statusSelecionados.contains("PAGA")) {
+            btn.setText("Apenas Pagas");
         }
     }
 
