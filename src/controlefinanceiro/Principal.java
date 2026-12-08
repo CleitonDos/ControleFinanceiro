@@ -39,248 +39,78 @@ import org.jfree.data.general.DefaultPieDataset;
 
 /**
  * Tela Principal do sistema "Controle Financeiro".
- *
- * <p>Esta classe é o coração do sistema. Ela é responsável por:</p>
- * <ul>
- *   <li>Exibir o dashboard com os cards de KPI (Saldo, Receitas, Despesas);</li>
- *   <li>Listar os lançamentos de contas e as faturas de cartão em tabelas;</li>
- *   <li>Renderizar os gráficos 3D de despesas por categoria e resumo de fatura;</li>
- *   <li>Aplicar filtros de múltipla seleção (contas, cartões e status de fatura);</li>
- *   <li>Gerenciar a navegação para as telas de cadastro e edição.</li>
- * </ul>
- *
- * <p>O sistema utiliza o tema escuro do FlatLaf e um layout baseado em
- * {@link GridBagLayout} para manter os cards, tabelas e gráficos sempre alinhados.</p>
- *
- * @author Seu Nome
- * @version 1.0
  */
 public class Principal {
 
     // =========================================================================
     // PALETA DE CORES GLOBAL DO TEMA ESCURO
     // =========================================================================
-
-    /** Cor de fundo geral da janela (preto azulado). */
     static Color bgBody = new Color(11, 17, 32);
-
-    /** Cor de fundo de cards, tabelas e painéis elevados. */
     static Color bgSurface = new Color(30, 41, 59);
-
-    /** Cor de fundo de inputs e cabeçalhos de tabela. */
     static Color bgInput = new Color(15, 23, 42);
-
-    /** Cor de bordas sutis para separar elementos. */
     static Color borderColor = new Color(51, 65, 85);
-
-    /** Cor principal dos textos (quase branco). */
     static Color textMain = new Color(248, 250, 252);
-
-    /** Cor secundária para textos menos importantes (cinza claro). */
     static Color textMuted = new Color(148, 163, 184);
-
-    /** Azul primário (botões, destaques, saldo). */
     static Color colorPrimary = new Color(59, 130, 246);
-
-    /** Verde de sucesso (receitas, valores positivos). */
     static Color colorSuccess = new Color(16, 185, 129);
-
-    /** Vermelho de perigo (despesas, valores negativos). */
     static Color colorDanger = new Color(239, 68, 68);
-
-    /** Laranja de alerta (fatura paga, informações extras). */
     static Color colorWarning = new Color(245, 158, 11);
-
-    /** Cor de destaque da aba selecionada. */
     static Color colorTabSelected = new Color(59, 130, 246);
 
     // =========================================================================
-    // FORMATADORES DE MOEDA E PORCENTAGEM (LOCALIZADOS PARA PT-BR)
+    // FORMATADORES
     // =========================================================================
-
-    /** Locale brasileiro para formatar valores monetários corretamente. */
     static final Locale LOCALE_PT_BR = new Locale("pt", "BR");
-
-    /** Formatador de moeda no padrão R$ 1.234,56. */
     static final NumberFormat MOEDA_BR = NumberFormat.getCurrencyInstance(LOCALE_PT_BR);
-
-    /** Formatador de porcentagem no padrão 50%. */
     static final NumberFormat PCT_BR = NumberFormat.getPercentInstance(LOCALE_PT_BR);
 
     // =========================================================================
-    // COMPONENTES PRINCIPAIS E DAOs
+    // COMPONENTES E DAOs
     // =========================================================================
-
-    /** Janela principal do sistema. */
     static JFrame janela;
-
-    /** DAO responsável pelos lançamentos de contas. */
     static LancamentoDAO lancamentoDAO = new LancamentoDAO();
-
-    /** DAO responsável pelas faturas de cartão. */
     static FaturaCartaoDAO faturaDAO = new FaturaCartaoDAO();
-
-    /** DAO responsável pelas contas. */
     static ContaDAO contaDAO = new ContaDAO();
-
-    /** DAO responsável pelos cartões de crédito. */
     static CartaoDAO cartaoDAO = new CartaoDAO();
 
     // =========================================================================
-    // FILTROS DE MÚLTIPLA SELEÇÃO
+    // FILTROS
     // =========================================================================
+    static JComboBox<String> cbMes, cbAno;
+    static JButton btnFiltroConta, btnFiltroCartao, btnFiltroStatus;
+    static JPopupMenu popupFiltroConta, popupFiltroCartao, popupFiltroStatus;
 
-    /** Combo de seleção do mês (Janeiro a Dezembro). */
-    static JComboBox<String> cbMes;
-
-    /** Combo de seleção do ano (ano atual até +9 anos). */
-    static JComboBox<String> cbAno;
-
-    /** Botão que abre o popup de filtro por múltiplas contas. */
-    static JButton btnFiltroConta;
-
-    /** Botão que abre o popup de filtro por múltiplos cartões. */
-    static JButton btnFiltroCartao;
-
-    /** Botão que abre o popup de filtro por status (Aberta/Paga). */
-    static JButton btnFiltroStatus;
-
-    /** Popup do filtro de contas (mantido para atualização dinâmica). */
-    static JPopupMenu popupFiltroConta;
-
-    /** Popup do filtro de cartões (mantido para atualização dinâmica). */
-    static JPopupMenu popupFiltroCartao;
-
-    /** Popup do filtro de status (mantido para atualização dinâmica). */
-    static JPopupMenu popupFiltroStatus;
-
-    /** IDs das contas atualmente selecionadas no filtro. */
     static Set<Integer> idsContasSelecionadas = new HashSet<>();
-
-    /** IDs dos cartões atualmente selecionados no filtro. */
     static Set<Integer> idsCartoesSelecionados = new HashSet<>();
-
-    /** Status de faturas selecionados (ABERTA e/ou PAGA). */
     static Set<String> statusSelecionados = new HashSet<>();
-
-    /** Flag de controle para evitar recarregamentos desnecessários. */
     static boolean atualizandoCombos = false;
 
     // =========================================================================
-    // LABELS DINÂMICOS (cards de KPI)
+    // LABELS
     // =========================================================================
-
-    /** Label do valor total do saldo. */
-    static JLabel lblSaldoContaVal = new JLabel("R$ 0,00");
-
-    /** Label do total de receitas. */
-    static JLabel lblRecContaVal = new JLabel("R$ 0,00");
-
-    /** Label do total de despesas. */
-    static JLabel lblDespContaVal = new JLabel("R$ 0,00");
-
-    /** Label que exibe o nome da conta filtrada no card de saldo. */
+    static JLabel lblSaldoContaVal = new JLabel("R$ 0,00"), lblRecContaVal = new JLabel("R$ 0,00"), lblDespContaVal = new JLabel("R$ 0,00");
     static JLabel lblContaFiltroCard = new JLabel("Todas as Contas");
-
-    /** Label da fatura em aberto. */
-    static JLabel lblFaturaVal = new JLabel("R$ 0,00");
-
-    /** Label do limite disponível. */
-    static JLabel lblLimiteVal = new JLabel("R$ 0,00");
-
-    /** Label da fatura paga. */
-    static JLabel lblComprasCartaoVal = new JLabel("R$ 0,00");
+    static JLabel lblFaturaVal = new JLabel("R$ 0,00"), lblLimiteVal = new JLabel("R$ 0,00"), lblComprasCartaoVal = new JLabel("R$ 0,00");
+    static JLabel lblCountContas = new JLabel("0 registros"), lblCountCartoes = new JLabel("0 registros");
 
     // =========================================================================
-    // LABELS DE CONTAGEM DE REGISTROS
+    // TABELAS E GRÁFICOS
     // =========================================================================
-
-    /** Badge que mostra a quantidade de lançamentos na tabela. */
-    static JLabel lblCountContas = new JLabel("0 registros");
-
-    /** Badge que mostra a quantidade de faturas na tabela. */
-    static JLabel lblCountCartoes = new JLabel("0 registros");
-
-    // =========================================================================
-    // TABELAS E MODELOS
-    // =========================================================================
-
-    /** Tabela visual de lançamentos. */
-    static JTable tabelaContas;
-
-    /** Modelo de dados da tabela de lançamentos. */
-    static DefaultTableModel modeloContas;
-
-    /** Lista em memória dos lançamentos exibidos (para edição/exclusão). */
+    static JTable tabelaContas, tabelaCartoes;
+    static DefaultTableModel modeloContas, modeloCartoes;
     static List<Lancamento> listaLancamentos = new ArrayList<>();
-
-    /** Tabela visual de faturas. */
-    static JTable tabelaCartoes;
-
-    /** Modelo de dados da tabela de faturas. */
-    static DefaultTableModel modeloCartoes;
-
-    /** Lista em memória das faturas exibidas (para edição/exclusão). */
     static List<FaturaCartao> listaFaturas = new ArrayList<>();
 
-    // =========================================================================
-    // GRÁFICOS (JFreeChart)
-    // =========================================================================
+    static ChartPanel graficoContas, graficoCartoes;
+    static JLabel lblCentroTotalContas, lblCentroTotalCartoes;
+    static JPanel painelLegendaContas, painelLegendaCartoes;
 
-    /** Painel do gráfico de despesas por categoria. */
-    static ChartPanel graficoContas;
+    static final int MARGEM_ESQ = 20, MARGEM_DIR = 20, MARGEM_TOPO = 14, MARGEM_BAIXO = 20, ALTURA_CARD = 96;
 
-    /** Label central com o total de despesas dentro do gráfico. */
-    static JLabel lblCentroTotalContas;
-
-    /** Painel da legenda personalizada abaixo do gráfico de contas. */
-    static JPanel painelLegendaContas;
-
-    /** Painel do gráfico de resumo de fatura. */
-    static ChartPanel graficoCartoes;
-
-    /** Label central com o total da fatura dentro do gráfico. */
-    static JLabel lblCentroTotalCartoes;
-
-    /** Painel da legenda personalizada abaixo do gráfico de cartões. */
-    static JPanel painelLegendaCartoes;
-
-    // =========================================================================
-    // CONSTANTES DE LAYOUT
-    // =========================================================================
-
-    /** Margem esquerda padrão da janela. */
-    static final int MARGEM_ESQ = 20;
-
-    /** Margem direita padrão da janela. */
-    static final int MARGEM_DIR = 20;
-
-    /** Margem superior padrão da janela. */
-    static final int MARGEM_TOPO = 14;
-
-    /** Margem inferior padrão da janela. */
-    static final int MARGEM_BAIXO = 20;
-
-    /** Altura fixa dos cards de KPI (para não variar com o texto). */
-    static final int ALTURA_CARD = 96;
-
-    /**
-     * Ponto de entrada da aplicação.
-     *
-     * @param args argumentos de linha de comando (não utilizados)
-     */
     public static void main(String[] args) {
-        // Cria as tabelas do banco de dados se ainda não existirem
         controlefinanceiro.util.ConexaoDB.criarTabela();
+        try { UIManager.setLookAndFeel(new FlatDarkLaf()); } catch (Exception ex) {}
 
-        // Aplica o tema escuro do FlatLaf
-        try {
-            UIManager.setLookAndFeel(new FlatDarkLaf());
-        } catch (Exception ex) {
-            ex.printStackTrace();
-        }
-
-        // Customiza as cores das abas (JTabbedPane) para combinar com o tema
         UIManager.put("TabbedPane.selectedBackground", bgBody);
         UIManager.put("TabbedPane.background", bgBody);
         UIManager.put("TabbedPane.contentAreaColor", bgBody);
@@ -289,7 +119,6 @@ public class Principal {
         UIManager.put("TabbedPane.hoverColor", bgSurface);
         UIManager.put("TabbedPane.focusColor", new Color(0, 0, 0, 0));
 
-        // Configuração da janela principal
         janela = new JFrame("Controle Financeiro");
         janela.setSize(1240, 820);
         janela.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -298,7 +127,7 @@ public class Principal {
         JPanel painelPrincipal = new JPanel(new BorderLayout());
         painelPrincipal.setBackground(bgBody);
 
-        // ================= MONTAGEM DO CABEÇALHO =================
+        // CABEÇALHO
         JPanel header = new JPanel(new BorderLayout());
         header.setBackground(bgBody);
         header.setBorder(BorderFactory.createEmptyBorder(MARGEM_TOPO, MARGEM_ESQ, MARGEM_TOPO, MARGEM_DIR));
@@ -319,17 +148,11 @@ public class Principal {
         lblPeriodo.setFont(new Font("Inter", Font.PLAIN, 13));
         lblPeriodo.setForeground(textMuted);
 
-        String[] meses = {
-            "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
-            "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"
-        };
+        String[] meses = {"Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"};
         cbMes = estilizarCombo(new JComboBox<>(meses));
-
         int anoAtual = LocalDate.now().getYear();
         String[] anos = new String[10];
-        for (int i = 0; i < 10; i++) {
-            anos[i] = String.valueOf(anoAtual + i);
-        }
+        for (int i = 0; i < 10; i++) anos[i] = String.valueOf(anoAtual + i);
         cbAno = estilizarCombo(new JComboBox<>(anos));
 
         cbMes.setSelectedIndex(LocalDate.now().getMonthValue() - 1);
@@ -341,34 +164,23 @@ public class Principal {
         periodSelector.add(cbMes);
         periodSelector.add(cbAno);
         headerLeft.add(periodSelector);
-
         header.add(headerLeft, BorderLayout.WEST);
 
         JPanel headerRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         headerRight.setOpaque(false);
 
         JButton btnContas = criarBotaoOutline("Gerenciar Contas");
-        btnContas.addActionListener(e -> {
-            new TelaGerenciarContas(janela).setVisible(true);
-            atualizarCombosFiltro();
-            carregarDados();
-        });
+        btnContas.addActionListener(e -> { new TelaGerenciarContas(janela).setVisible(true); atualizarCombosFiltro(); carregarDados(); });
 
         JButton btnCartoes = criarBotaoOutline("Gerenciar Compromissos");
-        btnCartoes.addActionListener(e -> {
-            new TelaGerenciarCartoes(janela).setVisible(true);
-            atualizarCombosFiltro();
-            carregarDados();
-        });
+        btnCartoes.addActionListener(e -> { new TelaGerenciarCartoes(janela).setVisible(true); atualizarCombosFiltro(); carregarDados(); });
 
         JButton btnTransferencia = criarBotaoOutline("Transferência");
         btnTransferencia.setForeground(colorPrimary);
         btnTransferencia.addActionListener(e -> {
             TelaTransferencia tela = new TelaTransferencia(janela);
             tela.setVisible(true);
-            if (tela.isSucesso()) {
-                carregarDados();
-            }
+            if (tela.isSucesso()) carregarDados();
         });
 
         JButton btnNova = new JButton("+ Nova Transação");
@@ -380,19 +192,12 @@ public class Principal {
         btnNova.addActionListener(e -> {
             TelaNovaTransacao tela = new TelaNovaTransacao(janela, 1);
             tela.setVisible(true);
-            for (Lancamento l : tela.getLancamentosSalvos()) {
-                lancamentoDAO.inserir(l);
-            }
-            for (FaturaCartao f : tela.getFaturasSalvas()) {
-                faturaDAO.inserir(f);
-            }
+            for (Lancamento l : tela.getLancamentosSalvos()) lancamentoDAO.inserir(l);
+            for (FaturaCartao f : tela.getFaturasSalvas()) faturaDAO.inserir(f);
             carregarDados();
         });
 
-        headerRight.add(btnContas);
-        headerRight.add(btnCartoes);
-        headerRight.add(btnTransferencia);
-        headerRight.add(btnNova);
+        headerRight.add(btnContas); headerRight.add(btnCartoes); headerRight.add(btnTransferencia); headerRight.add(btnNova);
         header.add(headerRight, BorderLayout.EAST);
 
         JPanel headerContainer = new JPanel(new BorderLayout());
@@ -402,10 +207,9 @@ public class Principal {
         linhaSep.setPreferredSize(new Dimension(0, 1));
         linhaSep.setBackground(borderColor);
         headerContainer.add(linhaSep, BorderLayout.SOUTH);
-
         painelPrincipal.add(headerContainer, BorderLayout.NORTH);
 
-        // ================= MONTAGEM DAS ABAS =================
+        // ABAS
         JTabbedPane abas = new JTabbedPane();
         abas.setFont(new Font("Inter", Font.PLAIN, 14));
         abas.setOpaque(false);
@@ -427,7 +231,6 @@ public class Principal {
 
         abas.addTab(null, null, criarAbaContas(), null);
         abas.setTabComponentAt(0, lblAbaContas);
-
         abas.addTab(null, null, criarAbaCartoes(), null);
         abas.setTabComponentAt(1, lblAbaCartoes);
 
@@ -458,17 +261,6 @@ public class Principal {
         janela.setVisible(true);
     }
 
-    // =========================================================================
-    // MÉTODOS UTILITÁRIOS DE UI
-    // =========================================================================
-
-    /**
-     * Aplica o estilo padrão do sistema a um {@link JComboBox}.
-     *
-     * @param combo o combo a ser estilizado
-     * @param <T>   o tipo dos itens do combo
-     * @return o próprio combo (para encadeamento)
-     */
     private static <T> JComboBox<T> estilizarCombo(JComboBox<T> combo) {
         combo.setBackground(bgSurface);
         combo.setForeground(textMain);
@@ -477,22 +269,10 @@ public class Principal {
         return combo;
     }
 
-    /**
-     * Formata um valor numérico como moeda brasileira (R$).
-     *
-     * @param valor o valor a ser formatado
-     * @return string formatada no padrão R$ 1.234,56
-     */
     private static String formatarMoeda(double valor) {
         return MOEDA_BR.format(valor);
     }
 
-    /**
-     * Cria um botão com estilo "outline" (fundo transparente e borda cinza).
-     *
-     * @param texto texto exibido no botão
-     * @return botão estilizado
-     */
     private static JButton criarBotaoOutline(String texto) {
         JButton btn = new JButton(texto);
         btn.setBackground(bgBody);
@@ -507,19 +287,9 @@ public class Principal {
     }
 
     // =========================================================================
-    // FILTROS DE MÚLTIPLA SELEÇÃO (Contas, Cartões e Status)
+    // FILTROS (AGORA COM JCHECKBOX PARA NÃO FECHAR O MENU)
     // =========================================================================
 
-    /**
-     * Cria um botão que abre um menu popup com checkboxes para seleção múltipla.
-     *
-     * @param textoPadrao texto exibido quando nenhum item está selecionado
-     * @param itens       lista de objetos (Conta ou Cartao) que serão exibidos
-     * @param selecionados conjunto de IDs já selecionados
-     * @param onChange    callback executado sempre que a seleção mudar
-     * @param isConta     true se for filtro de contas, false para cartões
-     * @return botão configurado
-     */
     private static JButton criarBotaoFiltroMultiplo(String textoPadrao, List<?> itens,
                                                      Set<Integer> selecionados,
                                                      Consumer<Set<Integer>> onChange,
@@ -530,53 +300,52 @@ public class Principal {
         JPopupMenu popup = new JPopupMenu();
         popup.setBackground(bgSurface);
 
-        // Armazena a referência do popup para permitir atualização posterior
         if (isConta) popupFiltroConta = popup;
         else popupFiltroCartao = popup;
 
-        // Popula o popup pela primeira vez
         popularPopupFiltro(popup, textoPadrao, btn, itens, selecionados, onChange);
 
         btn.addActionListener(e -> {
-            // Re-popula o popup antes de exibir, garantindo que o estado visual
-            // dos checkboxes (marcados/desmarcados) esteja sempre correto.
             popularPopupFiltro(popup, textoPadrao, btn, itens, selecionados, onChange);
             popup.show(btn, 0, btn.getHeight());
         });
         return btn;
     }
 
-    /**
-     * Popula (ou re-popula) o {@link JPopupMenu} com os itens fornecidos,
-     * garantindo que os checkboxes reflitam o estado atual do Set.
-     *
-     * @param popup         o popup a ser populado
-     * @param textoPadrao   texto padrão do botão (para atualização)
-     * @param btn           botão que abriu o popup
-     * @param itens         lista de contas ou cartões
-     * @param selecionados  Set com os IDs selecionados
-     * @param onChange      callback de mudança
-     */
     private static void popularPopupFiltro(JPopupMenu popup, String textoPadrao, JButton btn,
                                             List<?> itens, Set<Integer> selecionados,
                                             Consumer<Set<Integer>> onChange) {
         popup.removeAll();
 
-        // Item "Todos" — marcado SOMENTE se nenhum item individual estiver selecionado
-        JCheckBoxMenuItem itemTodos = new JCheckBoxMenuItem("Todos");
-        itemTodos.setBackground(bgSurface);
-        itemTodos.setForeground(textMain);
-        itemTodos.setSelected(selecionados.isEmpty());
-        itemTodos.addActionListener(e -> {
-            selecionados.clear();
-            popup.setVisible(false);
-            atualizarTextoBotaoFiltro(btn, textoPadrao, selecionados);
-            onChange.accept(selecionados);
-        });
-        popup.add(itemTodos);
-        popup.addSeparator();
+        JPanel painelItens = new JPanel();
+        painelItens.setLayout(new BoxLayout(painelItens, BoxLayout.Y_AXIS));
+        painelItens.setBackground(bgSurface);
+        painelItens.setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
 
-        // Um checkbox para cada item (conta ou cartão)
+        JCheckBox cbTodos = new JCheckBox("Todos");
+        cbTodos.setBackground(bgSurface);
+        cbTodos.setForeground(textMain);
+        cbTodos.setFocusPainted(false);
+        cbTodos.setSelected(selecionados.isEmpty());
+        cbTodos.setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 4));
+        cbTodos.setMaximumSize(new Dimension(Integer.MAX_VALUE, cbTodos.getPreferredSize().height));
+        
+        List<JCheckBox> checkboxesIndividuais = new ArrayList<>();
+
+        cbTodos.addActionListener(e -> {
+            if (cbTodos.isSelected()) {
+                selecionados.clear();
+                for (JCheckBox cb : checkboxesIndividuais) {
+                    cb.setSelected(false);
+                }
+                atualizarTextoBotaoFiltro(btn, textoPadrao, selecionados);
+                onChange.accept(selecionados);
+            }
+        });
+
+        painelItens.add(cbTodos);
+        painelItens.add(new JSeparator());
+
         for (Object item : itens) {
             int id = -1;
             String nome = "";
@@ -590,44 +359,41 @@ public class Principal {
             }
 
             final int finalId = id;
-            JCheckBoxMenuItem cbItem = new JCheckBoxMenuItem(nome);
+            JCheckBox cbItem = new JCheckBox(nome);
             cbItem.setBackground(bgSurface);
             cbItem.setForeground(textMain);
+            cbItem.setFocusPainted(false);
             cbItem.setSelected(selecionados.contains(id));
+            cbItem.setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 4));
+            cbItem.setMaximumSize(new Dimension(Integer.MAX_VALUE, cbItem.getPreferredSize().height));
 
             cbItem.addActionListener(e -> {
-                if (cbItem.isSelected()) {
-                    selecionados.add(finalId);
-                } else {
-                    selecionados.remove(finalId);
-                }
+                if (cbItem.isSelected()) selecionados.add(finalId);
+                else selecionados.remove(finalId);
+                
+                cbTodos.setSelected(selecionados.isEmpty());
                 atualizarTextoBotaoFiltro(btn, textoPadrao, selecionados);
                 onChange.accept(selecionados);
             });
-            popup.add(cbItem);
+            
+            checkboxesIndividuais.add(cbItem);
+            painelItens.add(cbItem);
         }
+
+        JScrollPane scroll = new JScrollPane(painelItens);
+        scroll.setBorder(null);
+        scroll.getViewport().setBackground(bgSurface);
+        int alturaPreferida = painelItens.getPreferredSize().height;
+        scroll.setPreferredSize(new Dimension(180, Math.min(250, alturaPreferida + 10)));
+        
+        popup.add(scroll);
     }
 
-    /**
-     * Atualiza o texto de um botão de filtro múltiplo com base na seleção atual.
-     *
-     * @param btn         botão a ser atualizado
-     * @param textoPadrao texto exibido quando nenhum item está selecionado
-     * @param selecionados conjunto de itens selecionados
-     */
     private static void atualizarTextoBotaoFiltro(JButton btn, String textoPadrao, Set<Integer> selecionados) {
-        if (selecionados.isEmpty()) {
-            btn.setText(textoPadrao);
-        } else {
-            btn.setText(selecionados.size() + " selecionado(s)");
-        }
+        if (selecionados.isEmpty()) btn.setText(textoPadrao);
+        else btn.setText(selecionados.size() + " selecionado(s)");
     }
 
-    /**
-     * Cria o botão de filtro por status de fatura (Aberta / Paga).
-     *
-     * @return botão configurado
-     */
     private static JButton criarBotaoFiltroStatus() {
         JButton btn = criarBotaoOutline("Todos os Status");
         btn.setPreferredSize(new Dimension(140, 30));
@@ -635,11 +401,9 @@ public class Principal {
         popupFiltroStatus = new JPopupMenu();
         popupFiltroStatus.setBackground(bgSurface);
 
-        // Popula pela primeira vez
         popularPopupFiltroStatus(btn);
 
         btn.addActionListener(e -> {
-            // Re-popula antes de abrir para garantir sincronia visual
             popularPopupFiltroStatus(btn);
             popupFiltroStatus.show(btn, 0, btn.getHeight());
         });
@@ -647,68 +411,72 @@ public class Principal {
         return btn;
     }
 
-    /**
-     * Popula (ou re-popula) o popup de status, garantindo que os checkboxes
-     * reflitam o estado atual do Set statusSelecionados.
-     *
-     * @param btn o botão que abriu o popup
-     */
     private static void popularPopupFiltroStatus(JButton btn) {
         popupFiltroStatus.removeAll();
 
-        // Item "Todos" — marcado SOMENTE se o Set estiver vazio
-        JCheckBoxMenuItem itemTodos = new JCheckBoxMenuItem("Todos");
-        itemTodos.setBackground(bgSurface);
-        itemTodos.setForeground(textMain);
-        itemTodos.setSelected(statusSelecionados.isEmpty());
-        itemTodos.addActionListener(e -> {
-            statusSelecionados.clear();
-            popupFiltroStatus.setVisible(false);
-            atualizarTextoBotaoStatus(btn);
-            carregarDados();
-        });
-        popupFiltroStatus.add(itemTodos);
-        popupFiltroStatus.addSeparator();
+        JPanel painelItens = new JPanel();
+        painelItens.setLayout(new BoxLayout(painelItens, BoxLayout.Y_AXIS));
+        painelItens.setBackground(bgSurface);
+        painelItens.setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
 
-        // Item "Aberta"
-        JCheckBoxMenuItem cbAberta = new JCheckBoxMenuItem("Aberta");
+        JCheckBox cbTodos = new JCheckBox("Todos");
+        cbTodos.setBackground(bgSurface);
+        cbTodos.setForeground(textMain);
+        cbTodos.setFocusPainted(false);
+        cbTodos.setSelected(statusSelecionados.isEmpty());
+        cbTodos.setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 4));
+        cbTodos.setMaximumSize(new Dimension(Integer.MAX_VALUE, cbTodos.getPreferredSize().height));
+        
+        JCheckBox cbAberta = new JCheckBox("Aberta");
         cbAberta.setBackground(bgSurface);
         cbAberta.setForeground(textMain);
+        cbAberta.setFocusPainted(false);
         cbAberta.setSelected(statusSelecionados.contains("ABERTA"));
-        cbAberta.addActionListener(e -> {
-            if (cbAberta.isSelected()) {
-                statusSelecionados.add("ABERTA");
-            } else {
-                statusSelecionados.remove("ABERTA");
-            }
-            atualizarTextoBotaoStatus(btn);
-            carregarDados();
-        });
-        popupFiltroStatus.add(cbAberta);
-
-        // Item "Paga"
-        JCheckBoxMenuItem cbPaga = new JCheckBoxMenuItem("Paga");
+        cbAberta.setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 4));
+        cbAberta.setMaximumSize(new Dimension(Integer.MAX_VALUE, cbAberta.getPreferredSize().height));
+        
+        JCheckBox cbPaga = new JCheckBox("Paga");
         cbPaga.setBackground(bgSurface);
         cbPaga.setForeground(textMain);
+        cbPaga.setFocusPainted(false);
         cbPaga.setSelected(statusSelecionados.contains("PAGA"));
-        cbPaga.addActionListener(e -> {
-            if (cbPaga.isSelected()) {
-                statusSelecionados.add("PAGA");
-            } else {
-                statusSelecionados.remove("PAGA");
+        cbPaga.setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 4));
+        cbPaga.setMaximumSize(new Dimension(Integer.MAX_VALUE, cbPaga.getPreferredSize().height));
+
+        cbTodos.addActionListener(e -> {
+            if (cbTodos.isSelected()) {
+                statusSelecionados.clear();
+                cbAberta.setSelected(false);
+                cbPaga.setSelected(false);
+                atualizarTextoBotaoStatus(btn);
+                carregarDados();
             }
+        });
+
+        cbAberta.addActionListener(e -> {
+            if (cbAberta.isSelected()) statusSelecionados.add("ABERTA");
+            else statusSelecionados.remove("ABERTA");
+            cbTodos.setSelected(statusSelecionados.isEmpty());
             atualizarTextoBotaoStatus(btn);
             carregarDados();
         });
-        popupFiltroStatus.add(cbPaga);
+
+        cbPaga.addActionListener(e -> {
+            if (cbPaga.isSelected()) statusSelecionados.add("PAGA");
+            else statusSelecionados.remove("PAGA");
+            cbTodos.setSelected(statusSelecionados.isEmpty());
+            atualizarTextoBotaoStatus(btn);
+            carregarDados();
+        });
+
+        painelItens.add(cbTodos);
+        painelItens.add(new JSeparator());
+        painelItens.add(cbAberta);
+        painelItens.add(cbPaga);
+
+        popupFiltroStatus.add(painelItens);
     }
 
-    /**
-     * Atualiza o texto do botão de filtro de status de forma inteligente,
-     * de acordo com as combinações possíveis.
-     *
-     * @param btn o botão a ser atualizado
-     */
     private static void atualizarTextoBotaoStatus(JButton btn) {
         if (statusSelecionados.isEmpty()) {
             btn.setText("Todos os Status");
@@ -721,22 +489,11 @@ public class Principal {
         }
     }
 
-    /**
-     * Atualiza os filtros de contas e cartões após alteração nas listas
-     * (por exemplo, após criar ou excluir uma conta/cartão).
-     *
-     * <p><b>Correção importante:</b> este método NÃO recria os botões (o que
-     * causaria problemas com o parent). Em vez disso, apenas re-popula o
-     * conteúdo dos popups existentes e remove IDs órfãos dos Sets.</p>
-     */
     private static void atualizarCombosFiltro() {
         atualizandoCombos = true;
 
-        // --- Atualiza o popup de CONTAS ---
         if (popupFiltroConta != null && btnFiltroConta != null) {
             List<Conta> contas = contaDAO.listarTodas();
-
-            // Remove do Set os IDs de contas que foram excluídas
             Set<Integer> idsValidos = new HashSet<>();
             for (Conta c : contas) idsValidos.add(c.getId());
             idsContasSelecionadas.retainAll(idsValidos);
@@ -748,11 +505,8 @@ public class Principal {
             atualizarTextoBotaoFiltro(btnFiltroConta, "Todas as Contas", idsContasSelecionadas);
         }
 
-        // --- Atualiza o popup de CARTÕES ---
         if (popupFiltroCartao != null && btnFiltroCartao != null) {
             List<Cartao> cartoes = cartaoDAO.listarTodos();
-
-            // Remove do Set os IDs de cartões que foram excluídos
             Set<Integer> idsValidos = new HashSet<>();
             for (Cartao c : cartoes) idsValidos.add(c.getId());
             idsCartoesSelecionados.retainAll(idsValidos);
@@ -771,11 +525,6 @@ public class Principal {
     // CRIAÇÃO DAS ABAS
     // =========================================================================
 
-    /**
-     * Cria a aba "Contas e Dinheiro".
-     *
-     * @return painel completo da aba
-     */
     private static JPanel criarAbaContas() {
         JPanel painelAba = new JPanel(new GridBagLayout());
         painelAba.setBackground(bgBody);
@@ -784,26 +533,21 @@ public class Principal {
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.fill = GridBagConstraints.BOTH;
 
-        // --- LINHA 0: Cards de KPI ---
         JPanel cardSaldo = criarCardKPI("Saldo Geral (Contas)", lblSaldoContaVal, colorPrimary, lblContaFiltroCard);
-        gbc.gridx = 0; gbc.gridy = 0;
-        gbc.gridwidth = 1; gbc.weightx = 0.33; gbc.weighty = 0;
+        gbc.gridx = 0; gbc.gridy = 0; gbc.gridwidth = 1; gbc.weightx = 0.33; gbc.weighty = 0;
         gbc.insets = new Insets(0, 0, 18, 10);
         painelAba.add(cardSaldo, gbc);
 
         JPanel cardRec = criarCardKPI("Receitas no Mês", lblRecContaVal, colorSuccess);
-        gbc.gridx = 1; gbc.gridy = 0;
-        gbc.gridwidth = 1; gbc.weightx = 0.33;
+        gbc.gridx = 1; gbc.gridy = 0; gbc.weightx = 0.33;
         gbc.insets = new Insets(0, 5, 18, 10);
         painelAba.add(cardRec, gbc);
 
         JPanel cardDesp = criarCardKPI("Despesas no Mês", lblDespContaVal, colorDanger);
-        gbc.gridx = 2; gbc.gridy = 0;
-        gbc.gridwidth = 1; gbc.weightx = 0.34;
+        gbc.gridx = 2; gbc.gridy = 0; gbc.weightx = 0.34;
         gbc.insets = new Insets(0, 5, 18, 0);
         painelAba.add(cardDesp, gbc);
 
-        // --- LINHA 1: Tabela de Lançamentos ---
         JPanel cardTabela = criarCardPrototipo();
         cardTabela.setLayout(new BorderLayout(0, 0));
 
@@ -833,14 +577,8 @@ public class Principal {
         JPanel painelDireitaHeader = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         painelDireitaHeader.setOpaque(false);
 
-        // Filtro de CONTAS (isConta = true)
-        btnFiltroConta = criarBotaoFiltroMultiplo(
-            "Todas as Contas",
-            contaDAO.listarTodas(),
-            idsContasSelecionadas,
-            (sel) -> { if (!atualizandoCombos) carregarDados(); },
-            true
-        );
+        btnFiltroConta = criarBotaoFiltroMultiplo("Todas as Contas", contaDAO.listarTodas(), idsContasSelecionadas, 
+            (sel) -> { if (!atualizandoCombos) carregarDados(); }, true);
 
         JButton btnEditar = criarBotaoOutline("Editar");
         btnEditar.setFont(new Font("Inter", Font.PLAIN, 12));
@@ -868,37 +606,23 @@ public class Principal {
         scrollContas.getViewport().setBackground(bgSurface);
         cardTabela.add(scrollContas, BorderLayout.CENTER);
 
-        gbc.gridx = 0; gbc.gridy = 1;
-        gbc.gridwidth = 2; gbc.weightx = 0.66; gbc.weighty = 1.0;
+        gbc.gridx = 0; gbc.gridy = 1; gbc.gridwidth = 2; gbc.weightx = 0.66; gbc.weighty = 1.0;
         gbc.insets = new Insets(0, 0, 0, 10);
         painelAba.add(cardTabela, gbc);
 
-        // --- Gráfico de despesas ---
         graficoContas = criarChartPanel();
         lblCentroTotalContas = new JLabel("R$ 0,00");
         painelLegendaContas = criarPainelLegenda();
 
-        JPanel cardGrafico = criarCardGrafico(
-            "Despesas por Categoria",
-            "Total Despesas:",
-            graficoContas,
-            lblCentroTotalContas,
-            painelLegendaContas
-        );
+        JPanel cardGrafico = criarCardGrafico("Despesas por Categoria", "Total Despesas:", graficoContas, lblCentroTotalContas, painelLegendaContas);
 
-        gbc.gridx = 2; gbc.gridy = 1;
-        gbc.gridwidth = 1; gbc.weightx = 0.34; gbc.weighty = 1.0;
+        gbc.gridx = 2; gbc.gridy = 1; gbc.gridwidth = 1; gbc.weightx = 0.34; gbc.weighty = 1.0;
         gbc.insets = new Insets(0, 10, 0, 0);
         painelAba.add(cardGrafico, gbc);
 
         return painelAba;
     }
 
-    /**
-     * Cria a aba "Compromissos" (faturas de cartão de crédito).
-     *
-     * @return painel completo da aba
-     */
     private static JPanel criarAbaCartoes() {
         JPanel painelAba = new JPanel(new GridBagLayout());
         painelAba.setBackground(bgBody);
@@ -907,26 +631,21 @@ public class Principal {
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.fill = GridBagConstraints.BOTH;
 
-        // --- Cards de KPI ---
         JPanel cardFatura = criarCardKPI("Fatura em Aberto", lblFaturaVal, colorDanger);
-        gbc.gridx = 0; gbc.gridy = 0;
-        gbc.gridwidth = 1; gbc.weightx = 0.33; gbc.weighty = 0;
+        gbc.gridx = 0; gbc.gridy = 0; gbc.gridwidth = 1; gbc.weightx = 0.33; gbc.weighty = 0;
         gbc.insets = new Insets(0, 0, 18, 10);
         painelAba.add(cardFatura, gbc);
 
         JPanel cardLimite = criarCardKPI("Limite Disponível", lblLimiteVal, colorSuccess);
-        gbc.gridx = 1; gbc.gridy = 0;
-        gbc.gridwidth = 1; gbc.weightx = 0.33;
+        gbc.gridx = 1; gbc.gridy = 0; gbc.weightx = 0.33;
         gbc.insets = new Insets(0, 5, 18, 10);
         painelAba.add(cardLimite, gbc);
 
         JPanel cardFaturaPaga = criarCardKPI("Fatura Paga", lblComprasCartaoVal, colorWarning);
-        gbc.gridx = 2; gbc.gridy = 0;
-        gbc.gridwidth = 1; gbc.weightx = 0.34;
+        gbc.gridx = 2; gbc.gridy = 0; gbc.weightx = 0.34;
         gbc.insets = new Insets(0, 5, 18, 0);
         painelAba.add(cardFaturaPaga, gbc);
 
-        // --- Tabela de Faturas ---
         JPanel cardTabela = criarCardPrototipo();
         cardTabela.setLayout(new BorderLayout(0, 0));
 
@@ -956,14 +675,8 @@ public class Principal {
         JPanel painelDireitaHeader = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         painelDireitaHeader.setOpaque(false);
 
-        // Filtro de CARTÕES (isConta = false)
-        btnFiltroCartao = criarBotaoFiltroMultiplo(
-            "Todos os Cartões",
-            cartaoDAO.listarTodos(),
-            idsCartoesSelecionados,
-            (sel) -> { if (!atualizandoCombos) carregarDados(); },
-            false
-        );
+        btnFiltroCartao = criarBotaoFiltroMultiplo("Todos os Cartões", cartaoDAO.listarTodos(), idsCartoesSelecionados, 
+            (sel) -> { if (!atualizandoCombos) carregarDados(); }, false);
         btnFiltroStatus = criarBotaoFiltroStatus();
 
         JButton btnEditar = criarBotaoOutline("Editar");
@@ -999,26 +712,17 @@ public class Principal {
         scrollCartoes.getViewport().setBackground(bgSurface);
         cardTabela.add(scrollCartoes, BorderLayout.CENTER);
 
-        gbc.gridx = 0; gbc.gridy = 1;
-        gbc.gridwidth = 2; gbc.weightx = 0.66; gbc.weighty = 1.0;
+        gbc.gridx = 0; gbc.gridy = 1; gbc.gridwidth = 2; gbc.weightx = 0.66; gbc.weighty = 1.0;
         gbc.insets = new Insets(0, 0, 0, 10);
         painelAba.add(cardTabela, gbc);
 
-        // --- Gráfico de resumo de fatura ---
         graficoCartoes = criarChartPanel();
         lblCentroTotalCartoes = new JLabel("R$ 0,00");
         painelLegendaCartoes = criarPainelLegenda();
 
-        JPanel cardGrafico = criarCardGrafico(
-            "Resumo Visual",
-            "Fatura em Aberto:",
-            graficoCartoes,
-            lblCentroTotalCartoes,
-            painelLegendaCartoes
-        );
+        JPanel cardGrafico = criarCardGrafico("Resumo Visual", "Fatura em Aberto:", graficoCartoes, lblCentroTotalCartoes, painelLegendaCartoes);
 
-        gbc.gridx = 2; gbc.gridy = 1;
-        gbc.gridwidth = 1; gbc.weightx = 0.34; gbc.weighty = 1.0;
+        gbc.gridx = 2; gbc.gridy = 1; gbc.gridwidth = 1; gbc.weightx = 0.34; gbc.weighty = 1.0;
         gbc.insets = new Insets(0, 10, 0, 0);
         painelAba.add(cardGrafico, gbc);
 
@@ -1026,15 +730,9 @@ public class Principal {
     }
 
     // =========================================================================
-    // CRIAÇÃO DE COMPONENTES CUSTOMIZADOS
+    // COMPONENTES CUSTOMIZADOS
     // =========================================================================
 
-    /**
-     * Cria um painel {@link ChartPanel} já configurado para exibir os gráficos
-     * do sistema (sem borda, transparente e com tooltips habilitados).
-     *
-     * @return painel de gráfico configurado
-     */
     private static ChartPanel criarChartPanel() {
         ChartPanel panel = new ChartPanel(null);
         panel.setOpaque(false);
@@ -1048,12 +746,6 @@ public class Principal {
         return panel;
     }
 
-    /**
-     * Cria o painel vertical usado para exibir a legenda personalizada abaixo
-     * dos gráficos.
-     *
-     * @return painel de legenda vazio
-     */
     private static JPanel criarPainelLegenda() {
         JPanel legenda = new JPanel();
         legenda.setLayout(new BoxLayout(legenda, BoxLayout.Y_AXIS));
@@ -1062,24 +754,7 @@ public class Principal {
         return legenda;
     }
 
-    /**
-     * Cria o card completo do gráfico, incluindo cabeçalho com título, a área
-     * do gráfico em si, a barra com o total e a legenda personalizada.
-     *
-     * @param tituloCard     título exibido no cabeçalho do card
-     * @param tituloTotal    rótulo do total exibido abaixo do gráfico
-     * @param chartPanel     painel do gráfico a ser inserido
-     * @param lblValorTotal  label dinâmica para o valor total
-     * @param painelLegenda  painel da legenda personalizada
-     * @return card do gráfico montado
-     */
-    private static JPanel criarCardGrafico(
-            String tituloCard,
-            String tituloTotal,
-            ChartPanel chartPanel,
-            JLabel lblValorTotal,
-            JPanel painelLegenda
-    ) {
+    private static JPanel criarCardGrafico(String tituloCard, String tituloTotal, ChartPanel chartPanel, JLabel lblValorTotal, JPanel painelLegenda) {
         JPanel cardGrafico = criarCardPrototipo();
         cardGrafico.setLayout(new BorderLayout());
 
@@ -1127,12 +802,6 @@ public class Principal {
         return cardGrafico;
     }
 
-    /**
-     * Cria um painel genérico com bordas arredondadas usado como base para
-     * cards, tabelas e gráficos.
-     *
-     * @return painel com cantos arredondados e fundo escuro
-     */
     private static JPanel criarCardPrototipo() {
         return new JPanel() {
             @Override
@@ -1150,29 +819,10 @@ public class Principal {
         };
     }
 
-    /**
-     * Cria um card de KPI (Key Performance Indicator), com título, valor em
-     * destaque e, opcionalmente, um texto extra à direita do valor.
-     *
-     * @param titulo       título do card (ex: "Saldo Geral")
-     * @param lblValor     label que exibirá o valor principal
-     * @param corDestaque  cor da barra lateral e do valor
-     * @return card montado
-     */
     private static JPanel criarCardKPI(String titulo, JLabel lblValor, Color corDestaque) {
         return criarCardKPI(titulo, lblValor, corDestaque, null);
     }
 
-    /**
-     * Sobrecarga que permite adicionar um label extra (ex: nome da conta
-     * filtrada) ao lado direito do valor.
-     *
-     * @param titulo       título do card
-     * @param lblValor     label do valor principal
-     * @param corDestaque  cor de destaque do card
-     * @param lblExtra     label extra (pode ser {@code null})
-     * @return card montado
-     */
     private static JPanel criarCardKPI(String titulo, JLabel lblValor, Color corDestaque, JLabel lblExtra) {
         JPanel card = new JPanel() {
             @Override
@@ -1185,7 +835,7 @@ public class Principal {
                 Shape oldClip = g2.getClip();
                 g2.clip(round);
                 g2.setColor(corDestaque);
-                g2.fillRect(0, 0, 5, getHeight()); // Barra lateral colorida
+                g2.fillRect(0, 0, 5, getHeight());
                 g2.setClip(oldClip);
                 g2.setColor(borderColor);
                 g2.setStroke(new BasicStroke(1f));
@@ -1194,7 +844,6 @@ public class Principal {
             }
         };
 
-        // Tamanho FIXO para não variar com o conteúdo (evita "pular" no layout)
         card.setPreferredSize(new Dimension(0, ALTURA_CARD));
         card.setMinimumSize(new Dimension(0, ALTURA_CARD));
         card.setMaximumSize(new Dimension(Integer.MAX_VALUE, ALTURA_CARD));
@@ -1249,12 +898,6 @@ public class Principal {
         return card;
     }
 
-    /**
-     * Cria uma {@link JTable} com o estilo padrão do sistema.
-     *
-     * @param modelo modelo de dados da tabela
-     * @return tabela estilizada
-     */
     private static JTable criarTabelaPadrao(DefaultTableModel modelo) {
         JTable t = new JTable(modelo);
         t.setRowHeight(40);
@@ -1269,37 +912,27 @@ public class Principal {
         t.getTableHeader().setForeground(textMuted);
         t.getTableHeader().setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, borderColor));
 
-        // =====================================================================
-        // LARGURA DAS COLUNAS
-        // Verificamos se a tabela é a de cartões (que tem a coluna "Conta
-        // Pagadora"). Se NÃO for, é a tabela de contas.
-        // =====================================================================
         boolean isTabelaCartoes = "Conta Pagadora".equals(t.getColumnName(3));
 
         if (!isTabelaCartoes) {
-            // Tabela de CONTAS
-            // Colunas: Data | Descrição | Conta | Categoria | Tipo | Valor
-            t.getColumnModel().getColumn(0).setPreferredWidth(90);   // Data
-            t.getColumnModel().getColumn(0).setMaxWidth(100);        // Data não cresce
-            t.getColumnModel().getColumn(1).setPreferredWidth(280);  // Descrição (larga)
-            t.getColumnModel().getColumn(1).setMinWidth(200);        // Descrição mínimo
-            t.getColumnModel().getColumn(2).setPreferredWidth(95);   // Conta
-            t.getColumnModel().getColumn(3).setPreferredWidth(110);  // Categoria
-            t.getColumnModel().getColumn(4).setPreferredWidth(95);   // Tipo
-            t.getColumnModel().getColumn(5).setPreferredWidth(110);  // Valor
+            t.getColumnModel().getColumn(0).setPreferredWidth(90);
+            t.getColumnModel().getColumn(0).setMaxWidth(100);
+            t.getColumnModel().getColumn(1).setPreferredWidth(280);
+            t.getColumnModel().getColumn(1).setMinWidth(200);
+            t.getColumnModel().getColumn(2).setPreferredWidth(95);
+            t.getColumnModel().getColumn(3).setPreferredWidth(110);
+            t.getColumnModel().getColumn(4).setPreferredWidth(95);
+            t.getColumnModel().getColumn(5).setPreferredWidth(110);
         } else {
-            // Tabela de CARTÕES
-            // Colunas: Data | Descrição | Cartão | Conta Pagadora | Status | Valor
-            t.getColumnModel().getColumn(0).setPreferredWidth(90);   // Data
-            t.getColumnModel().getColumn(0).setMaxWidth(100);        // Data não cresce
-            t.getColumnModel().getColumn(1).setPreferredWidth(200);  // Descrição (larga)
-            t.getColumnModel().getColumn(1).setMinWidth(150);        // Descrição mínimo
-            t.getColumnModel().getColumn(2).setPreferredWidth(100);  // Cartão
-            t.getColumnModel().getColumn(3).setPreferredWidth(120);  // Conta Pagadora
-            t.getColumnModel().getColumn(4).setPreferredWidth(90);   // Status
-            t.getColumnModel().getColumn(5).setPreferredWidth(110);  // Valor
+            t.getColumnModel().getColumn(0).setPreferredWidth(90);
+            t.getColumnModel().getColumn(0).setMaxWidth(100);
+            t.getColumnModel().getColumn(1).setPreferredWidth(200);
+            t.getColumnModel().getColumn(1).setMinWidth(150);
+            t.getColumnModel().getColumn(2).setPreferredWidth(100);
+            t.getColumnModel().getColumn(3).setPreferredWidth(120);
+            t.getColumnModel().getColumn(4).setPreferredWidth(90);
+            t.getColumnModel().getColumn(5).setPreferredWidth(110);
         }
-        // =====================================================================
 
         t.setDefaultRenderer(Object.class, new DefaultTableCellRenderer() {
             @Override
@@ -1354,27 +987,17 @@ public class Principal {
     }
 
     // =========================================================================
-    // CARREGAMENTO DOS DADOS (Lógica Central)
+    // CARREGAMENTO DOS DADOS
     // =========================================================================
 
-    /**
-     * Carrega todos os dados da tela principal (lançamentos, faturas, totais
-     * e gráficos), respeitando os filtros de mês/ano, contas, cartões e status
-     * atualmente selecionados.
-     *
-     * <p>Este método é chamado sempre que qualquer filtro é alterado.</p>
-     */
     public static void carregarDados() {
         int mes = cbMes.getSelectedIndex() + 1;
         int ano = Integer.parseInt(cbAno.getSelectedItem().toString());
         String mesAnoStr = String.format("%02d/%d", mes, ano);
 
-        // =============== FILTRO DE CONTAS ===============
         List<Integer> contasParaFiltrar = new ArrayList<>(idsContasSelecionadas);
         if (contasParaFiltrar.isEmpty()) {
-            for (Conta c : contaDAO.listarTodas()) {
-                contasParaFiltrar.add(c.getId());
-            }
+            for (Conta c : contaDAO.listarTodas()) contasParaFiltrar.add(c.getId());
         }
 
         if (idsContasSelecionadas.isEmpty()) {
@@ -1384,12 +1007,7 @@ public class Principal {
                 if (c.getId() == contasParaFiltrar.get(0)) {
                     String tipo = (c.getTipo() != null && !c.getTipo().trim().isEmpty()) ? c.getTipo().trim() : "";
                     if (!tipo.isEmpty()) {
-                        lblContaFiltroCard.setText(
-                            "<html><div style='text-align:left;'>" +
-                            c.getNome() +
-                            "<br><span style='font-size:11px; color:#94A3B8;'>" + tipo + "</span>" +
-                            "</div></html>"
-                        );
+                        lblContaFiltroCard.setText("<html><div style='text-align:left;'>" + c.getNome() + "<br><span style='font-size:11px; color:#94A3B8;'>" + tipo + "</span></div></html>");
                     } else {
                         lblContaFiltroCard.setText(c.getNome());
                     }
@@ -1421,14 +1039,7 @@ public class Principal {
 
         for (Lancamento l : lancamentosMes) {
             listaLancamentos.add(l);
-            modeloContas.addRow(new Object[]{
-                l.getData(),
-                l.getDescricao(),
-                l.getNomeConta(),
-                l.getNomeCategoria(),
-                l.getTipo(),
-                formatarMoeda(l.getValor())
-            });
+            modeloContas.addRow(new Object[]{l.getData(), l.getDescricao(), l.getNomeConta(), l.getNomeCategoria(), l.getTipo(), formatarMoeda(l.getValor())});
         }
 
         lblCountContas.setText(listaLancamentos.size() + " registros");
@@ -1436,12 +1047,9 @@ public class Principal {
         Map<String, Double> despesasPorCategoria = lancamentoDAO.obterTotaisPorCategoria(mesAnoStr, contasParaFiltrar);
         atualizarGraficoPorCategoria(graficoContas, painelLegendaContas, lblCentroTotalContas, despesasPorCategoria);
 
-        // =============== FILTRO DE CARTÕES ===============
         List<Integer> cartoesParaFiltrar = new ArrayList<>(idsCartoesSelecionados);
         if (cartoesParaFiltrar.isEmpty()) {
-            for (Cartao c : cartaoDAO.listarTodos()) {
-                cartoesParaFiltrar.add(c.getId());
-            }
+            for (Cartao c : cartaoDAO.listarTodos()) cartoesParaFiltrar.add(c.getId());
         }
 
         modeloCartoes.setRowCount(0);
@@ -1453,23 +1061,15 @@ public class Principal {
         boolean mostraAberta = statusSelecionados.isEmpty() || statusSelecionados.contains("ABERTA");
         boolean mostraPaga = statusSelecionados.isEmpty() || statusSelecionados.contains("PAGA");
 
-        if (mostraAberta) {
-            faturaAberta = faturaDAO.somarFaturaAberta(mes, ano, cartoesParaFiltrar);
-        }
-        if (mostraPaga) {
-            faturaPaga = faturaDAO.somarFaturaPaga(mes, ano, cartoesParaFiltrar);
-        }
+        if (mostraAberta) faturaAberta = faturaDAO.somarFaturaAberta(mes, ano, cartoesParaFiltrar);
+        if (mostraPaga) faturaPaga = faturaDAO.somarFaturaPaga(mes, ano, cartoesParaFiltrar);
 
         double limiteTotal = 0;
         if (idsCartoesSelecionados.isEmpty()) {
-            for (Cartao c : cartaoDAO.listarTodos()) {
-                limiteTotal += c.getLimiteTotal();
-            }
+            for (Cartao c : cartaoDAO.listarTodos()) limiteTotal += c.getLimiteTotal();
         } else {
             for (Cartao c : cartaoDAO.listarTodos()) {
-                if (idsCartoesSelecionados.contains(c.getId())) {
-                    limiteTotal += c.getLimiteTotal();
-                }
+                if (idsCartoesSelecionados.contains(c.getId())) limiteTotal += c.getLimiteTotal();
             }
         }
 
@@ -1478,14 +1078,10 @@ public class Principal {
 
         double limiteUsadoTotal = 0;
         if (idsCartoesSelecionados.isEmpty()) {
-            for (Cartao c : cartaoDAO.listarTodos()) {
-                limiteUsadoTotal += faturaDAO.somarFaturaTotalCartao(c.getId());
-            }
+            for (Cartao c : cartaoDAO.listarTodos()) limiteUsadoTotal += faturaDAO.somarFaturaTotalCartao(c.getId());
         } else {
             for (Cartao c : cartaoDAO.listarTodos()) {
-                if (idsCartoesSelecionados.contains(c.getId())) {
-                    limiteUsadoTotal += faturaDAO.somarFaturaTotalCartao(c.getId());
-                }
+                if (idsCartoesSelecionados.contains(c.getId())) limiteUsadoTotal += faturaDAO.somarFaturaTotalCartao(c.getId());
             }
         }
 
@@ -1493,9 +1089,7 @@ public class Principal {
         lblLimiteVal.setText(formatarMoeda(limiteDisponivel));
 
         for (FaturaCartao f : faturaDAO.listarPorMesAnoCartao(mes, ano, cartoesParaFiltrar)) {
-            if (!statusSelecionados.isEmpty() && !statusSelecionados.contains(f.getStatus())) {
-                continue;
-            }
+            if (!statusSelecionados.isEmpty() && !statusSelecionados.contains(f.getStatus())) continue;
 
             listaFaturas.add(f);
 
@@ -1510,14 +1104,7 @@ public class Principal {
                 }
             }
 
-            modeloCartoes.addRow(new Object[]{
-                f.getDataCompra(),
-                f.getDescricao(),
-                f.getNomeCartao(),
-                nomeContaPagadora,
-                f.getStatus(),
-                formatarMoeda(f.getValor())
-            });
+            modeloCartoes.addRow(new Object[]{f.getDataCompra(), f.getDescricao(), f.getNomeCartao(), nomeContaPagadora, f.getStatus(), formatarMoeda(f.getValor())});
         }
 
         lblCountCartoes.setText(listaFaturas.size() + " registros");
@@ -1526,15 +1113,9 @@ public class Principal {
     }
 
     // =========================================================================
-    // GRÁFICOS (JFreeChart)
+    // GRÁFICOS
     // =========================================================================
 
-    /**
-     * Cria um gráfico de pizza 3D estilizado para o tema escuro.
-     *
-     * @param dataset conjunto de dados do gráfico
-     * @return gráfico configurado
-     */
     private static JFreeChart criarPieChart3DBase(DefaultPieDataset dataset) {
         JFreeChart chart = ChartFactory.createPieChart3D(null, dataset, false, true, false);
         chart.setBackgroundPaint(null);
@@ -1552,27 +1133,14 @@ public class Principal {
         plot.setDarkerSides(true);
         plot.setCircular(false);
         plot.setInteriorGap(0.05);
-        plot.setLabelGenerator(null); // Sem legendas nas fatias (usamos legenda externa)
+        plot.setLabelGenerator(null);
 
-        StandardPieToolTipGenerator tipGenerator = new StandardPieToolTipGenerator(
-            "{0}: {1} ({2})",
-            MOEDA_BR,
-            PCT_BR
-        );
+        StandardPieToolTipGenerator tipGenerator = new StandardPieToolTipGenerator("{0}: {1} ({2})", MOEDA_BR, PCT_BR);
         plot.setToolTipGenerator(tipGenerator);
 
         return chart;
     }
 
-    /**
-     * Cria uma linha de legenda customizada contendo: bolinha colorida,
-     * texto da categoria e valor à direita.
-     *
-     * @param cor             cor da bolinha
-     * @param textoEsquerda   texto principal (ex: "Alimentação (30%)")
-     * @param textoDireita    valor monetário (ex: "R$ 350,00")
-     * @return painel representando uma linha da legenda
-     */
     private static JPanel criarItemLegenda(Color cor, String textoEsquerda, String textoDireita) {
         JPanel linha = new JPanel(new BorderLayout(8, 0));
         linha.setOpaque(false);
@@ -1612,14 +1180,6 @@ public class Principal {
         return linha;
     }
 
-    /**
-     * Atualiza o gráfico de despesas por categoria e sua legenda personalizada.
-     *
-     * @param painel         painel do gráfico (ChartPanel)
-     * @param painelLegenda  painel da legenda abaixo do gráfico
-     * @param lblCentro      label com o valor total no centro
-     * @param dados          mapa de "categoria → valor total"
-     */
     private static void atualizarGraficoPorCategoria(ChartPanel painel, JPanel painelLegenda, JLabel lblCentro, Map<String, Double> dados) {
         DefaultPieDataset dataset = new DefaultPieDataset();
         double totalDespesas = 0.0;
@@ -1638,11 +1198,7 @@ public class Principal {
         JFreeChart chart = criarPieChart3DBase(dataset);
         PiePlot3D plot = (PiePlot3D) chart.getPlot();
 
-        Color[] cores = {
-            colorDanger, colorWarning, colorPrimary,
-            new Color(139, 92, 246), new Color(236, 72, 153), new Color(14, 165, 233),
-            colorSuccess, new Color(168, 85, 247)
-        };
+        Color[] cores = {colorDanger, colorWarning, colorPrimary, new Color(139, 92, 246), new Color(236, 72, 153), new Color(14, 165, 233), colorSuccess, new Color(168, 85, 247)};
 
         painelLegenda.removeAll();
 
@@ -1671,23 +1227,10 @@ public class Principal {
         }
 
         painel.setChart(chart);
-        painel.revalidate();
-        painel.repaint();
-
-        painelLegenda.revalidate();
-        painelLegenda.repaint();
+        painel.revalidate(); painel.repaint();
+        painelLegenda.revalidate(); painelLegenda.repaint();
     }
 
-    /**
-     * Atualiza o gráfico de resumo de fatura (Disponível x Em Aberto) e
-     * sua legenda personalizada.
-     *
-     * @param painel              painel do gráfico
-     * @param painelLegenda       painel da legenda
-     * @param lblCentro           label com o valor da fatura no centro
-     * @param limiteDisponivel    valor do limite disponível
-     * @param faturaAberta        valor da fatura em aberto
-     */
     private static void atualizarGraficoSimples(ChartPanel painel, JPanel painelLegenda, JLabel lblCentro, double limiteDisponivel, double faturaAberta) {
         DefaultPieDataset dataset = new DefaultPieDataset();
         boolean semDados = (limiteDisponivel <= 0 && faturaAberta <= 0);
@@ -1726,37 +1269,24 @@ public class Principal {
         }
 
         painel.setChart(chart);
-        painel.revalidate();
-        painel.repaint();
-
-        painelLegenda.revalidate();
-        painelLegenda.repaint();
+        painel.revalidate(); painel.repaint();
+        painelLegenda.revalidate(); painelLegenda.repaint();
     }
 
     // =========================================================================
-    // AÇÕES DOS BOTÕES
+    // AÇÕES
     // =========================================================================
 
-    /**
-     * Abre a tela de edição para o lançamento selecionado na tabela de contas.
-     */
     private static void acaoEditarLancamento() {
         int row = tabelaContas.getSelectedRow();
         if (row != -1) {
             TelaNovaTransacao t = new TelaNovaTransacao(janela, listaLancamentos.get(row));
             t.setVisible(true);
-            for (Lancamento l : t.getLancamentosSalvos()) {
-                lancamentoDAO.atualizar(l);
-            }
+            for (Lancamento l : t.getLancamentosSalvos()) lancamentoDAO.atualizar(l);
             carregarDados();
-        } else {
-            JOptionPane.showMessageDialog(janela, "Selecione um lançamento.");
-        }
+        } else JOptionPane.showMessageDialog(janela, "Selecione um lançamento.");
     }
 
-    /**
-     * Exclui o lançamento selecionado na tabela de contas (mediante confirmação).
-     */
     private static void acaoExcluirLancamento() {
         int row = tabelaContas.getSelectedRow();
         if (row != -1) {
@@ -1765,31 +1295,19 @@ public class Principal {
                 lancamentoDAO.deletar(l.getId(), l.getContaId());
                 carregarDados();
             }
-        } else {
-            JOptionPane.showMessageDialog(janela, "Selecione um lançamento.");
-        }
+        } else JOptionPane.showMessageDialog(janela, "Selecione um lançamento.");
     }
 
-    /**
-     * Abre a tela de edição para a fatura selecionada.
-     */
     private static void acaoEditarFatura() {
         int row = tabelaCartoes.getSelectedRow();
         if (row != -1) {
             TelaNovaTransacao t = new TelaNovaTransacao(janela, listaFaturas.get(row));
             t.setVisible(true);
-            for (FaturaCartao f : t.getFaturasSalvas()) {
-                faturaDAO.atualizar(f);
-            }
+            for (FaturaCartao f : t.getFaturasSalvas()) faturaDAO.atualizar(f);
             carregarDados();
-        } else {
-            JOptionPane.showMessageDialog(janela, "Selecione uma fatura.");
-        }
+        } else JOptionPane.showMessageDialog(janela, "Selecione uma fatura.");
     }
 
-    /**
-     * Exclui a fatura selecionada (mediante confirmação).
-     */
     private static void acaoExcluirFatura() {
         int row = tabelaCartoes.getSelectedRow();
         if (row != -1) {
@@ -1798,14 +1316,9 @@ public class Principal {
                 faturaDAO.deletar(f.getId());
                 carregarDados();
             }
-        } else {
-            JOptionPane.showMessageDialog(janela, "Selecione uma fatura.");
-        }
+        } else JOptionPane.showMessageDialog(janela, "Selecione uma fatura.");
     }
 
-    /**
-     * Abre o diálogo de pagamento da fatura selecionada.
-     */
     private static void acaoPagarFatura() {
         int row = tabelaCartoes.getSelectedRow();
         if (row == -1) {
@@ -1838,9 +1351,7 @@ public class Principal {
         painelPagamento.add(new JLabel("Debitar da conta:"));
         JComboBox<Conta> cbContaDebito = new JComboBox<>();
         List<Conta> contas = contaDAO.listarTodas();
-        for (Conta c : contas) {
-            cbContaDebito.addItem(c);
-        }
+        for (Conta c : contas) cbContaDebito.addItem(c);
 
         if (cartao != null && cartao.getContaId() > 0) {
             for (int i = 0; i < cbContaDebito.getItemCount(); i++) {
