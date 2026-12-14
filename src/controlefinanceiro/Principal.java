@@ -264,7 +264,7 @@ public class Principal {
     }
 
     private static void configurarIcone() {
-    URL url = Principal.class.getResource("/controlefinanceiro/Icone/icone.png");
+    URL url = Principal.class.getResource("/controlefinanceiro/Icone/Carteira.png");
     if (url == null) {
         return;
     }
