@@ -6,6 +6,7 @@ import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.RoundRectangle2D;
+import java.net.URL;
 import java.text.NumberFormat;
 import java.text.SimpleDateFormat;
 import java.time.LocalDate;
@@ -120,6 +121,7 @@ public class Principal {
         UIManager.put("TabbedPane.focusColor", new Color(0, 0, 0, 0));
 
         janela = new JFrame("Controle Financeiro");
+        configurarIcone();
         janela.setSize(1240, 820);
         janela.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         janela.setLocationRelativeTo(null);
@@ -261,6 +263,15 @@ public class Principal {
         janela.setVisible(true);
     }
 
+    private static void configurarIcone() {
+    URL url = Principal.class.getResource("/controlefinanceiro/Icone/icone.png");
+    if (url == null) {
+        return;
+    }
+    Image img = new ImageIcon(url).getImage();
+    janela.setIconImage(img);
+}
+
     private static <T> JComboBox<T> estilizarCombo(JComboBox<T> combo) {
         combo.setBackground(bgSurface);
         combo.setForeground(textMain);
@@ -329,7 +340,7 @@ public class Principal {
         cbTodos.setSelected(selecionados.isEmpty());
         cbTodos.setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 4));
         cbTodos.setMaximumSize(new Dimension(Integer.MAX_VALUE, cbTodos.getPreferredSize().height));
-        
+
         List<JCheckBox> checkboxesIndividuais = new ArrayList<>();
 
         cbTodos.addActionListener(e -> {
@@ -370,12 +381,12 @@ public class Principal {
             cbItem.addActionListener(e -> {
                 if (cbItem.isSelected()) selecionados.add(finalId);
                 else selecionados.remove(finalId);
-                
+
                 cbTodos.setSelected(selecionados.isEmpty());
                 atualizarTextoBotaoFiltro(btn, textoPadrao, selecionados);
                 onChange.accept(selecionados);
             });
-            
+
             checkboxesIndividuais.add(cbItem);
             painelItens.add(cbItem);
         }
@@ -385,7 +396,7 @@ public class Principal {
         scroll.getViewport().setBackground(bgSurface);
         int alturaPreferida = painelItens.getPreferredSize().height;
         scroll.setPreferredSize(new Dimension(180, Math.min(250, alturaPreferida + 10)));
-        
+
         popup.add(scroll);
     }
 
@@ -407,7 +418,7 @@ public class Principal {
             popularPopupFiltroStatus(btn);
             popupFiltroStatus.show(btn, 0, btn.getHeight());
         });
-        
+
         return btn;
     }
 
@@ -426,7 +437,7 @@ public class Principal {
         cbTodos.setSelected(statusSelecionados.isEmpty());
         cbTodos.setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 4));
         cbTodos.setMaximumSize(new Dimension(Integer.MAX_VALUE, cbTodos.getPreferredSize().height));
-        
+
         JCheckBox cbAberta = new JCheckBox("Aberta");
         cbAberta.setBackground(bgSurface);
         cbAberta.setForeground(textMain);
@@ -434,7 +445,7 @@ public class Principal {
         cbAberta.setSelected(statusSelecionados.contains("ABERTA"));
         cbAberta.setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 4));
         cbAberta.setMaximumSize(new Dimension(Integer.MAX_VALUE, cbAberta.getPreferredSize().height));
-        
+
         JCheckBox cbPaga = new JCheckBox("Paga");
         cbPaga.setBackground(bgSurface);
         cbPaga.setForeground(textMain);
@@ -577,7 +588,7 @@ public class Principal {
         JPanel painelDireitaHeader = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         painelDireitaHeader.setOpaque(false);
 
-        btnFiltroConta = criarBotaoFiltroMultiplo("Todas as Contas", contaDAO.listarTodas(), idsContasSelecionadas, 
+        btnFiltroConta = criarBotaoFiltroMultiplo("Todas as Contas", contaDAO.listarTodas(), idsContasSelecionadas,
             (sel) -> { if (!atualizandoCombos) carregarDados(); }, true);
 
         JButton btnEditar = criarBotaoOutline("Editar");
@@ -675,7 +686,7 @@ public class Principal {
         JPanel painelDireitaHeader = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         painelDireitaHeader.setOpaque(false);
 
-        btnFiltroCartao = criarBotaoFiltroMultiplo("Todos os Cartões", cartaoDAO.listarTodos(), idsCartoesSelecionados, 
+        btnFiltroCartao = criarBotaoFiltroMultiplo("Todos os Cartões", cartaoDAO.listarTodos(), idsCartoesSelecionados,
             (sel) -> { if (!atualizandoCombos) carregarDados(); }, false);
         btnFiltroStatus = criarBotaoFiltroStatus();
 
