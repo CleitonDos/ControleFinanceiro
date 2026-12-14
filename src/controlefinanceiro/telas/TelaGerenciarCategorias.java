@@ -9,150 +9,140 @@ import java.awt.*;
 import java.util.List;
 
 public class TelaGerenciarCategorias extends JDialog {
+
     private JTable tabela;
-    private DefaultTableModel modelo;
-    private CategoriaDAO categoriaDAO = new CategoriaDAO();
-    
-    // Cores padrão do tema escuro
-    private Color bgBody = new Color(15, 23, 42);
-    private Color bgSurface = new Color(30, 41, 59);
-    private Color borderColor = new Color(51, 65, 85);
-    private Color textMain = new Color(248, 250, 252);
-    private Color textMuted = new Color(148, 163, 184);
-    private Color colorPrimary = new Color(16, 185, 129);
-    private Color colorDanger = new Color(244, 63, 94);
+    private DefaultTableModel modeloTabela;
+    private CategoriaDAO dao = new CategoriaDAO();
 
     public TelaGerenciarCategorias(JFrame parent) {
         super(parent, "Gerenciar Categorias", true);
-        setSize(500, 400);
+        setSize(450, 420);
         setLocationRelativeTo(parent);
         setLayout(new BorderLayout());
-        getContentPane().setBackground(bgBody);
 
-        // Painel Principal
-        JPanel painel = new JPanel(new BorderLayout(0, 15));
-        painel.setBackground(bgBody);
-        painel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
-
-        // Título / Topo
-        JLabel lblTitulo = new JLabel("Categorias Cadastradas");
-        lblTitulo.setFont(new Font("Inter", Font.BOLD, 16));
-        lblTitulo.setForeground(textMain);
-        painel.add(lblTitulo, BorderLayout.NORTH);
-
-        // Tabela
-        modelo = new DefaultTableModel(new String[]{"ID", "Nome da Categoria"}, 0) {
+        // Tabela de listagem
+        String[] colunas = {"ID", "Nome da Categoria"};
+        modeloTabela = new DefaultTableModel(colunas, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
                 return false;
             }
         };
-        
-        tabela = new JTable(modelo);
-        tabela.setRowHeight(30);
-        tabela.setFont(new Font("Inter", Font.PLAIN, 13));
-        tabela.setBackground(bgSurface);
-        tabela.setForeground(textMain);
+
+        tabela = new JTable(modeloTabela);
+        tabela.setRowHeight(32);
+        tabela.setFont(new Font("Inter", Font.PLAIN, 14));
         tabela.getTableHeader().setFont(new Font("Inter", Font.BOLD, 13));
-        tabela.getTableHeader().setBackground(bgSurface);
-        tabela.getTableHeader().setForeground(textMuted);
         
-        // Esconde a coluna de ID se preferir, ou deixa visível. Vamos ocultar o ID para ficar mais limpo se quiser, ou manter.
-        tabela.getColumnModel().getColumn(0).setMaxWidth(50);
+        // Esconde a coluna ID
+        tabela.getColumnModel().getColumn(0).setMinWidth(0);
+        tabela.getColumnModel().getColumn(0).setMaxWidth(0);
+        tabela.getColumnModel().getColumn(0).setWidth(0);
 
-        JScrollPane scrollPane = new JScrollPane(tabela);
-        scrollPane.getViewport().setBackground(bgSurface);
-        painel.add(scrollPane, BorderLayout.CENTER);
+        JScrollPane scroll = new JScrollPane(tabela);
+        scroll.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        add(scroll, BorderLayout.CENTER);
 
-        // Painel de Botões Inferior
-        JPanel painelBotoes = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
-        painelBotoes.setBackground(bgBody);
+        // Painel de botões
+        JPanel painelBotoes = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 10));
+        painelBotoes.setBorder(BorderFactory.createEmptyBorder(0, 10, 5, 10));
 
-        JButton btnNovo = new JButton("+ Nova Categoria");
-        btnNovo.setBackground(colorPrimary);
-        btnNovo.setForeground(Color.BLACK);
-        btnNovo.setFont(new Font("Inter", Font.BOLD, 12));
-        btnNovo.setFocusPainted(false);
+        JButton btnAdicionar = new JButton("Adicionar");
+        btnAdicionar.putClientProperty("JButton.buttonType", "roundRect");
 
         JButton btnEditar = new JButton("Editar");
-        btnEditar.setBackground(new Color(59, 130, 246));
-        btnEditar.setForeground(Color.WHITE);
-        btnEditar.setFont(new Font("Inter", Font.BOLD, 12));
-        btnEditar.setFocusPainted(false);
+        btnEditar.putClientProperty("JButton.buttonType", "roundRect");
 
         JButton btnExcluir = new JButton("Excluir");
-        btnExcluir.setBackground(colorDanger);
-        btnExcluir.setForeground(Color.WHITE);
-        btnExcluir.setFont(new Font("Inter", Font.BOLD, 12));
-        btnExcluir.setFocusPainted(false);
+        btnExcluir.setForeground(new Color(239, 68, 68));
+        btnExcluir.putClientProperty("JButton.buttonType", "roundRect");
 
-        painelBotoes.add(btnNovo);
+        JButton btnFechar = new JButton("Fechar");
+        btnFechar.putClientProperty("JButton.buttonType", "roundRect");
+
+        painelBotoes.add(btnAdicionar);
         painelBotoes.add(btnEditar);
         painelBotoes.add(btnExcluir);
-
-        painel.add(painelBotoes, BorderLayout.SOUTH);
-        add(painel, BorderLayout.CENTER);
+        painelBotoes.add(btnFechar);
+        add(painelBotoes, BorderLayout.SOUTH);
 
         // Ações dos botões
-        btnNovo.addActionListener(e -> acaoNovaCategoria());
-        btnEditar.addActionListener(e -> acaoEditarCategoria());
-        btnExcluir.addActionListener(e -> acaoExcluirCategoria());
+        btnAdicionar.addActionListener(e -> abrirFormulario(null));
+
+        btnEditar.addActionListener(e -> {
+            int linha = tabela.getSelectedRow();
+            if (linha == -1) {
+                JOptionPane.showMessageDialog(this, "Selecione uma categoria para editar.", "Aviso", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            int id = (int) modeloTabela.getValueAt(linha, 0);
+            String nome = (String) modeloTabela.getValueAt(linha, 1);
+            abrirFormulario(new Categoria(id, nome));
+        });
+
+        btnExcluir.addActionListener(e -> {
+            int linha = tabela.getSelectedRow();
+            if (linha == -1) {
+                JOptionPane.showMessageDialog(this, "Selecione uma categoria para excluir.", "Aviso", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            int id = (int) modeloTabela.getValueAt(linha, 0);
+            String nome = (String) modeloTabela.getValueAt(linha, 1);
+
+            int resp = JOptionPane.showConfirmDialog(this,
+                    "Deseja realmente excluir a categoria \"" + nome + "\"?",
+                    "Confirmar Exclusão", JOptionPane.YES_NO_OPTION);
+
+            if (resp == JOptionPane.YES_OPTION) {
+                boolean ok = dao.deletar(id);
+                if (ok) {
+                    carregarTabela();
+                } else {
+                    JOptionPane.showMessageDialog(this, "Erro ao excluir categoria.", "Erro", JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        });
+
+        btnFechar.addActionListener(e -> dispose());
 
         carregarTabela();
     }
 
     private void carregarTabela() {
-        modelo.setRowCount(0);
-        List<Categoria> lista = categoriaDAO.listarTodas();
-        for (Categoria c : lista) {
-            modelo.addRow(new Object[]{c.getId(), c.getNome()});
+        modeloTabela.setRowCount(0);
+        List<Categoria> categorias = dao.listarTodas();
+        for (Categoria c : categorias) {
+            modeloTabela.addRow(new Object[]{c.getId(), c.getNome()});
         }
     }
 
-    private void acaoNovaCategoria() {
-        String nome = JOptionPane.showInputDialog(this, "Digite o nome da nova categoria:", "Nova Categoria", JOptionPane.QUESTION_MESSAGE);
-        if (nome != null && !nome.trim().isEmpty()) {
-            Categoria c = new Categoria();
-            c.setNome(nome.trim());
-            categoriaDAO.inserir(c);
-            carregarTabela();
-        }
-    }
+    private void abrirFormulario(Categoria categoriaParaEditar) {
+        String titulo = (categoriaParaEditar == null) ? "Nova Categoria" : "Editar Categoria";
+        String nomeInicial = (categoriaParaEditar == null) ? "" : categoriaParaEditar.getNome();
 
-    private void acaoEditarCategoria() {
-        int linhaSelecionada = tabela.getSelectedRow();
-        if (linhaSelecionada == -1) {
-            JOptionPane.showMessageDialog(this, "Selecione uma categoria para editar!", "Aviso", JOptionPane.WARNING_MESSAGE);
+        String nome = (String) JOptionPane.showInputDialog(
+                this,
+                "Nome da Categoria:",
+                titulo,
+                JOptionPane.PLAIN_MESSAGE,
+                null,
+                null,
+                nomeInicial
+        );
+
+        // Se o usuário cancelou ou deixou em branco
+        if (nome == null) return;
+        nome = nome.trim();
+        if (nome.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "O nome da categoria não pode ficar vazio.", "Aviso", JOptionPane.WARNING_MESSAGE);
             return;
         }
 
-        int id = (int) modelo.getValueAt(linhaSelecionada, 0);
-        String nomeAtual = (String) modelo.getValueAt(linhaSelecionada, 1);
-
-        String novoNome = (String) JOptionPane.showInputDialog(this, "Edite o nome da categoria:", "Editar Categoria", JOptionPane.QUESTION_MESSAGE, null, null, nomeAtual);
-        if (novoNome != null && !novoNome.trim().isEmpty()) {
-            Categoria c = new Categoria();
-            c.setId(id);
-            c.setNome(novoNome.trim());
-            categoriaDAO.atualizar(c); // Certifique-se de que o método atualizar existe no CategoriaDAO
-            carregarTabela();
+        if (categoriaParaEditar == null) {
+            dao.inserir(new Categoria(nome));
+        } else {
+            dao.atualizar(new Categoria(categoriaParaEditar.getId(), nome));
         }
-    }
-
-    private void acaoExcluirCategoria() {
-        int linhaSelecionada = tabela.getSelectedRow();
-        if (linhaSelecionada == -1) {
-            JOptionPane.showMessageDialog(this, "Selecione uma categoria para excluir!", "Aviso", JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-
-        int id = (int) modelo.getValueAt(linhaSelecionada, 0);
-        String nome = (String) modelo.getValueAt(linhaSelecionada, 1);
-
-        int confirmacao = JOptionPane.showConfirmDialog(this, "Deseja realmente excluir a categoria \"" + nome + "\"?", "Confirmar Exclusão", JOptionPane.YES_NO_OPTION);
-        if (confirmacao == JOptionPane.YES_OPTION) {
-            categoriaDAO.excluir(id); // Certifique-se de que o método excluir existe no CategoriaDAO
-            carregarTabela();
-        }
+        carregarTabela();
     }
 }

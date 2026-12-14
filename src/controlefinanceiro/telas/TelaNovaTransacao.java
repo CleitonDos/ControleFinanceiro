@@ -160,18 +160,17 @@ public class TelaNovaTransacao extends JDialog {
         carregarComboCategorias();
         painelCategoria.add(comboCategorias, BorderLayout.CENTER);
 
-        JButton btnAddCategoria = new JButton("+");
-        btnAddCategoria.setFont(FONT_LABEL);
-        btnAddCategoria.setFocusPainted(false);
-        btnAddCategoria.setToolTipText("Cadastrar nova categoria");
-        btnAddCategoria.addActionListener(e -> {
-            String nomeCat = JOptionPane.showInputDialog(this, "Nome da Nova Categoria:");
-            if (nomeCat != null && !nomeCat.trim().isEmpty()) {
-                new CategoriaDAO().inserir(new Categoria(nomeCat.trim()));
-                carregarComboCategorias();
-            }
+        // BOTÃO ALTERADO: agora abre a tela de gerenciamento de categorias
+        JButton btnGerenciarCategorias = new JButton("...");
+        btnGerenciarCategorias.setFont(FONT_LABEL);
+        btnGerenciarCategorias.setFocusPainted(false);
+        btnGerenciarCategorias.setToolTipText("Gerenciar categorias (Adicionar, Editar, Excluir)");
+        btnGerenciarCategorias.addActionListener(e -> {
+            TelaGerenciarCategorias telaCategorias = new TelaGerenciarCategorias((JFrame) getOwner());
+            telaCategorias.setVisible(true);
+            carregarComboCategorias();
         });
-        painelCategoria.add(btnAddCategoria, BorderLayout.EAST);
+        painelCategoria.add(btnGerenciarCategorias, BorderLayout.EAST);
         panel.add(painelCategoria, gbc);
 
         // VALOR (comprimento reduzido)
